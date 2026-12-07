@@ -416,17 +416,19 @@ O dono do projeto testou em um celular pelo domínio publicado (ver "Domínio de
 - **Verificado neste computador:** página responde 200 por HTTPS em `192.168.1.10:5174`; a API passa pelo proxy (401 sem login); login de teste em `localhost` responde 200 com cookie `HttpOnly`; o backend não responde pelo IP da rede.
 - **Não testável neste modo:** service worker, abrir sem internet e instalar o app exigem certificado válido. Por isso, são testados em `https://gestor.sysordemsistemas.com.br`.
 
-## Roteiro da equipe: ESCRITO, adiado até a integração com o Cristal Supermercado
+## Roteiro da equipe: ADAPTADO ao Cristal (2026-12-07), ainda não executado
 
-**Decisão do dono do projeto (2026-11-04):** a equipe só fará este teste quando o sistema estiver integrado com o Cristal Supermercado. O roteiro atual foi escrito para o ERP simulado e terá de ser adaptado antes disso: produtos, saldos, locais e o aviso de "só dados fictícios".
+**Decisão do dono do projeto (2026-11-04):** a equipe só faria este teste com o sistema integrado ao Cristal Supermercado. A integração foi ligada pelo dono, e o roteiro foi reescrito para os dados reais.
 
-`docs/ROTEIRO_EQUIPE.html`, com 35 passos e o resultado esperado em cada um: inventário, recebimento e validade à noite no domínio publicado. Também está publicado como página privada: https://claude.ai/artifact/4HvokGH1zhWiGCY5Um54RP (é preciso compartilhar para a equipe abrir).
-
-- **Conferido no ambiente local (SQLite, ERP simulado), pela API:** duas contagens diferentes vão para revisão sem soma; operador não acessa a revisão; auditor consulta, mas não conta; decisão, reconferência dirigida a uma pessoa, encerramento e recusa de contagem depois de encerrar. A lista de revisão foi vista na tela, em tamanho de celular.
-- **Conferido só pela leitura do código:** os textos e botões citados nos passos.
-- **NÃO verificado:** a execução pela equipe e os passos 9 e 12 (modo avião e bloqueio de tela) nesta versão; o saldo de 20,5 KG do passo 14, que vem do cadastro do ERP simulado para o Depósito (o teste local usou o local "Loja").
-- **Roteiro antigo:** `docs/ROTEIRO_TESTE_CELULAR.md` continua valendo para o teste pela rede local, sem implantação. Ele pedia 10 produtos em sequência, mas o ERP simulado só tem 5.
-- **Limitação do ERP simulado:** produto sem saldo no local aparece com saldo zero, e o local "Loja" não tem saldo de teste. O roteiro usa o Depósito por isso. Falta conferir como o sistema trata esse caso com o SysOrdem real, porque ausência de saldo não é zero.
+`docs/ROTEIRO_EQUIPE.html`, com 37 passos e o resultado esperado em cada um, partindo da tela Início: preparo da Configuração, contar estoque, receber mercadoria, consumo interno, perdas, devolução, auditor e limpeza do que foi treino.
+Também está publicado como página privada: https://claude.ai/artifact/95DqacSub9hpJzuz1NuTcb (é preciso compartilhar para a equipe abrir). A página anterior, do ERP simulado, não está mais acessível.
+- **Sem dados inventados:** o roteiro não lista produtos nem saldos. A equipe escolhe na loja um produto a quilo, um com código de barras, um de uso interno e um avariado, e anota o local e a prateleira. Os nomes ficam só no aparelho e aparecem nos passos.
+- **Operações reais:** usa uma entrega e, se houver, uma devolução de verdade. O que for só treino é cancelado com o motivo "Treino da equipe". O aviso inicial lembra que nada é escrito no SysOrdem e que os lançamentos de lá continuam.
+- **Passo 15** compara o saldo consultado com o que o SysOrdem mostra no computador: é a primeira conferência do saldo real por uma pessoa da loja.
+- **Conferido:** os textos e botões citados, pela leitura do código atual; a página abre no navegador, e os nomes digitados aparecem nos passos.
+- **NÃO verificado:** a execução pela equipe; o total da sincronização no servidor (o passo 1 pede para anotar); se o local do Cristal aparece na lista de locais do ERP; o modo avião e o bloqueio de tela nesta versão.
+- **Retirado:** a parte "Validade à noite", que dependia de nota e fornecedor fictícios.
+- `docs/ROTEIRO_TESTE_CELULAR.md` continua sendo o teste pela rede local, com dados fictícios; só os caminhos foram ajustados à tela Início.
 
 ## Conexão prática por API: PRONTA, ainda não usada com o SysOrdem real
 

@@ -39,7 +39,7 @@ Para testar em um celular na mesma rede, use `npm run celular` no lugar de `npm 
 ## Produção
 Passo a passo em [`docs/IMPLANTACAO.md`](docs/IMPLANTACAO.md). O CI ensaia a implantação a cada envio. Endereço: `https://gestor.sysordemsistemas.com.br`, em servidor provisório.
 **Versão 1.0.0:** primeira versão para operação no Cristal Supermercado, lendo o SysOrdem sem escrever nele. Para ligá-la, siga "Colocar o Cristal em produção" no mesmo guia.
-O roteiro da equipe, [`docs/ROTEIRO_EQUIPE.html`](docs/ROTEIRO_EQUIPE.html), ainda descreve o ERP simulado e precisa ser adaptado.
+O treino da equipe com os dados do Cristal está em [`docs/ROTEIRO_EQUIPE.html`](docs/ROTEIRO_EQUIPE.html): abra no navegador do celular.
 
 ## Testes e lint
 ```bash

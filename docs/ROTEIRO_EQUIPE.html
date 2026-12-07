@@ -1,5 +1,9 @@
-<title>Roteiro da equipe MercadoPilot</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roteiro da equipe do Cristal</title>
+<meta name="claude:search" content="Roteiro de treino da equipe de um supermercado para o aplicativo de estoque no celular. Passos numerados com caixas de marcar e o resultado esperado em cada um: contar estoque, receber mercadoria, consumo interno, perdas, devoluções. Campos para anotar os produtos escolhidos, que aparecem nos passos. Checklist verde de uma coluna.">
 <style>
 /* Layout: uma coluna para ler no celular durante o teste, com passos numerados em sequência contínua. */
 :root {
@@ -54,25 +58,32 @@ code { font: 700 15px/1 ui-monospace, Consolas, monospace; background: var(--chi
 pre { margin: 0; white-space: pre-wrap; font: 15px/1.5 var(--font); }
 button { font: 700 15px var(--font); min-height: 44px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--verde); background: var(--card); color: var(--texto); cursor: pointer; justify-self: start; }
 :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+.prod { font-weight: 700; }
+.prod--vazio { color: var(--alerta); }
+.campos { display: grid; gap: 12px; }
+.campos label { display: grid; gap: 4px; font-size: 15px; font-weight: 700; }
+.campos small { font-weight: 400; color: var(--texto-2); }
+.campos input { font: 16px var(--font); min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--borda); background: var(--card); color: var(--texto); min-width: 0; }
 </style>
 
 <header class="topo">
   <div class="largura">
-    <h1>Roteiro de teste da equipe</h1>
-    <p>Teste em <a href="https://gestor.sysordemsistemas.com.br">gestor.sysordemsistemas.com.br</a>. Reserve cerca de 1 hora, com pelo menos 3 pessoas, cada uma em seu celular.</p>
+    <h1>Roteiro da equipe do Cristal</h1>
+    <p>Treino com o catálogo e o estoque reais do Cristal em <a href="https://gestor.sysordemsistemas.com.br">gestor.sysordemsistemas.com.br</a>. Reserve cerca de 1 hora e meia, com pelo menos 3 pessoas, cada uma no seu celular.</p>
   </div>
 </header>
 
 <main class="miolo">
   <div class="largura">
-    <p class="aviso"><strong>Só dados fictícios.</strong> O servidor é provisório e o ERP é simulado. Não digite nota, fornecedor ou senha de verdade. Nada do que for feito aqui chega ao SysOrdem.</p>
+    <p class="aviso"><strong>Dados reais.</strong> O sistema lê os produtos e o saldo do SysOrdem, mas <strong>não escreve nada nele</strong>: continue lançando no SysOrdem tudo o que vocês já lançam hoje. O que for registrado aqui fica no histórico do MercadoPilot, então use situações de verdade. O que for só treino deve ser cancelado no fim, com o motivo <code>Treino da equipe</code>.</p>
 
     <section class="bloco">
       <p><strong>Como fazer</strong></p>
       <ul>
+        <li>Todos começam pela tela <span class="botao">Início</span>, que mostra os atalhos grandes e a lista do que está esperando cada pessoa.</li>
         <li>Cada pessoa tenta fazer sozinha, sem ajuda. O ponto em que alguém trava é o que mais interessa.</li>
-        <li>Quando o resultado for diferente de "Deve acontecer", anote o número do passo e siga em frente.</li>
-        <li>Marque os passos concluídos. As marcas ficam só no seu aparelho.</li>
+        <li>Quando o resultado for diferente de "Deve acontecer", anote o número do passo e continue.</li>
+        <li>Marque os passos concluídos. As marcas e os produtos escolhidos ficam só neste aparelho.</li>
       </ul>
       <p class="progresso" id="progresso" role="status"></p>
     </section>
@@ -80,129 +91,162 @@ button { font: 700 15px var(--font); min-height: 44px; padding: 0 16px; border-r
     <section class="bloco">
       <p><strong>Quem faz o quê</strong></p>
       <div class="tabela"><table>
-        <thead><tr><th>Papel</th><th>No teste</th></tr></thead>
+        <thead><tr><th>Papel</th><th>No treino</th></tr></thead>
         <tbody>
-          <tr><td>Administrador</td><td>Prepara o ambiente e cria as contas</td></tr>
-          <tr><td>Gerente</td><td>Abre, revisa e encerra; finaliza e cancela recebimentos</td></tr>
-          <tr><td>Operador A e Operador B</td><td>Contam e lançam recebimentos, em celulares diferentes</td></tr>
+          <tr><td>Administrador</td><td>Prepara a Configuração e cria as contas. Aprova o que o gerente registrou</td></tr>
+          <tr><td>Gerente</td><td>Abre e revisa contagens, finaliza recebimentos e aprova consumo, perdas e devoluções</td></tr>
+          <tr><td>Operador A e Operador B</td><td>Contam, recebem e registram, em celulares diferentes</td></tr>
           <tr><td>Auditor (opcional)</td><td>Só consulta. Se faltar gente, o administrador faz essa parte com uma conta de auditor</td></tr>
         </tbody>
       </table></div>
     </section>
 
     <section class="bloco">
-      <p><strong>Produtos do ERP simulado</strong></p>
-      <div class="tabela"><table>
-        <thead><tr><th>Produto</th><th>Unidade</th><th>Código de barras</th></tr></thead>
-        <tbody>
-          <tr><td>Arroz Tipo 1 5kg</td><td>UN</td><td>7890000000011</td></tr>
-          <tr><td>Feijão Carioca 1kg</td><td>UN</td><td>7890000000028</td></tr>
-          <tr><td>Banana Prata</td><td>KG</td><td>sem código</td></tr>
-          <tr><td>Farinha de Trigo 25kg</td><td>UN</td><td>7890000000035</td></tr>
-          <tr><td>Refrigerante Cola 2L (caixa c/6)</td><td>CX</td><td>7890000000042</td></tr>
-        </tbody>
-      </table></div>
+      <p><strong>Produtos do treino</strong></p>
+      <p class="nota">Escolham juntos, na loja, antes de começar. Os nomes digitados aqui aparecem nos passos abaixo.</p>
+      <div class="campos">
+        <label>Local de estoque do treino <small>o mesmo nome que o administrador vai criar no passo 2. Ex.: Salão da loja</small><input id="campo-local" data-campo="local" autocomplete="off"></label>
+        <label>Prateleira para contar <small>uma gôndola ou prateleira com uns 10 produtos. Ex.: Gôndola 3, Cereais</small><input id="campo-setor" data-campo="setor" autocomplete="off"></label>
+        <label>Produto vendido a quilo <small>pesado na balança. Ex.: uma fruta ou um legume da prateleira escolhida</small><input id="campo-kg" data-campo="kg" autocomplete="off"></label>
+        <label>Produto com código de barras, vendido por unidade <small>da mesma prateleira, que não pode ser fracionado</small><input id="campo-cod" data-campo="cod" autocomplete="off"></label>
+        <label>Produto que a equipe usa <small>para o consumo interno. Ex.: café, detergente, papel-toalha</small><input id="campo-uso" data-campo="uso" autocomplete="off"></label>
+        <label>Produto com avaria de verdade <small>quebrado, estragado ou vencido, separado para a perda</small><input id="campo-perda" data-campo="perda" autocomplete="off"></label>
+      </div>
     </section>
 
-    <h2>Antes do teste: preparar o ambiente</h2>
+    <h2>Antes do treino: preparar</h2>
     <h3>Administrador, em Configuração</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p01"><label for="p01"><span>Toque em <span class="botao">Sincronizar catálogo</span>.</span><span class="espera">os 5 produtos acima passam a existir no sistema.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p02"><label for="p02"><span>Em <span class="botao">3. Lojas e locais de estoque</span>, confira o <span class="botao">Fuso da loja</span> e crie um local chamado <code>Salão de teste</code>, com <span class="botao">Local no ERP</span> em <code>Depósito (DEP)</code>.</span><span class="espera">o local aparece na loja como Ativo.</span><span class="nota">Use o Depósito porque, no ERP simulado, só ele tem saldo de teste. O local "Loja" mostra zero para todos os produtos.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p03"><label for="p03"><span>Em <span class="botao">4. Usuários</span>, crie uma conta para cada pessoa, com o papel dela. Entregue a senha inicial pessoalmente, nunca em grupo de mensagens.</span><span class="espera">cada pessoa entra com o próprio e-mail.</span><span class="nota">Depois de 5 senhas erradas, a conta pode ficar bloqueada por até 15 minutos naquela rede.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p04"><label for="p04"><span>Cada pessoa abre o endereço no celular, entra e troca a senha em <span class="botao">Minha conta</span>.</span><span class="espera">abre sem aviso de segurança, e a nova senha passa a valer.</span><span class="pergunta">anote o modelo do celular e o navegador de cada pessoa.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p01"><label for="p01"><span>Em <span class="botao">1. Conexão com o ERP</span>, confira que o ERP do Cristal está conectado e que não aparece "ERP simulado". Em <span class="botao">2. Catálogo</span>, toque em <span class="botao">Sincronizar catálogo</span> e aguarde.</span><span class="espera">a sincronização termina sem erro, com perto de 14.886 produtos.</span><span class="pergunta">anote quantos produtos vieram e quanto tempo levou.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p02"><label for="p02"><span>Em <span class="botao">3. Lojas e locais de estoque</span>, confira o <span class="botao">Fuso da loja</span> e crie o local <b class="prod" data-p="local">do treino</b>, escolhendo em <span class="botao">Local no ERP</span> o local correspondente do SysOrdem.</span><span class="espera">o local aparece na loja como Ativo.</span><span class="nota">Se o local certo não aparecer na lista do ERP, pare aqui e avise: sem ele, a consulta de saldo não funciona.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p03"><label for="p03"><span>Em <span class="botao">5. Consumo interno</span>, cadastre os departamentos do Cristal (ex.: Padaria, Açougue, Limpeza) e as finalidades (ex.: Café da equipe, Limpeza da loja). Deixe ligada a opção de segregação.</span><span class="espera">departamentos e finalidades aparecem como ativos.</span><span class="nota">"Autoatendimento" deixa o próprio funcionário registrar. "Centralizado" deixa só gerente e administrador registrarem.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p04"><label for="p04"><span>Em <span class="botao">4. Usuários</span>, crie uma conta para cada pessoa, com o papel dela. Entregue a senha inicial pessoalmente, nunca em grupo de mensagens.</span><span class="espera">cada pessoa entra com o próprio e-mail.</span><span class="nota">Depois de 5 senhas erradas, a conta pode ficar bloqueada por até 15 minutos naquela rede.</span></label></li>
+    </ol>
+    <h3>Todos</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p05"><label for="p05"><span>Abra o endereço no celular, entre e troque a senha em <span class="botao">Minha conta</span>, na barra de baixo. Depois toque em <span class="botao">Início</span>.</span><span class="espera">a tela Início cumprimenta você pelo nome e mostra 5 atalhos. Só o administrador vê <span class="botao">Configuração</span> na barra de baixo.</span><span class="pergunta">anote o modelo do celular e o navegador de cada pessoa. Alguém achou a tela confusa?</span></label></li>
     </ol>
 
-    <h2>Parte 1: Inventário</h2>
+    <h2>Parte 1: Contar estoque</h2>
     <h3>Gerente</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p05"><label for="p05"><span>Em <span class="botao">Inventário</span>, toque em <span class="botao">Nova sessão</span>, dê o nome <code>Teste da equipe</code>, escolha <code>Salão de teste</code> e crie.</span><span class="espera">a sessão abre e os operadores a veem na lista.</span><span class="pergunta">algum botão ficou pequeno ou escondido pelo teclado?</span></label></li>
+      <li class="passo"><input type="checkbox" id="p06"><label for="p06"><span>Na Início, toque em <span class="botao">Contar estoque</span> e em <span class="botao">+ Começar nova contagem</span>. Nome <code>Treino da equipe</code>, local <b class="prod" data-p="local">do treino</b>, setor <b class="prod" data-p="setor">da prateleira escolhida</b>. Toque em <span class="botao">Criar contagem</span>.</span><span class="espera">a contagem abre. Na Início dos operadores aparece "1 contagem aberta".</span></label></li>
     </ol>
     <h3>Operador A</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p06"><label for="p06"><span>Abra a sessão, busque <code>banana</code> e conte <code>12,5</code>.</span><span class="espera">aparece em Minhas contagens. Você não vê saldo do ERP nem a contagem de outra pessoa.</span><span class="pergunta">quantos toques foram necessários?</span></label></li>
-      <li class="passo"><input type="checkbox" id="p07"><label for="p07"><span>Digite o código de barras do Arroz (<code>7890000000011</code>) na busca e conte <code>10</code>.</span><span class="espera">o produto abre direto na quantidade.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p08"><label for="p08"><span>Busque o Feijão e tente salvar <code>2,5</code>.</span><span class="espera">a contagem é recusada com o aviso "A unidade UN não aceita fração."</span></label></li>
-      <li class="passo"><input type="checkbox" id="p09"><label for="p09"><span><strong>Sem internet:</strong> ligue o modo avião e salve <code>7</code> no Feijão. Desligue o modo avião e toque em <span class="botao">Enviar agora</span>, ou aguarde até 30 segundos.</span><span class="espera">o Feijão fica em "Aguardando envio" e depois é enviado uma única vez.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p07"><label for="p07"><span>Toque no aviso da contagem aberta, na Início. Busque <b class="prod" data-p="kg">o produto a quilo</b> pelo nome, pese e salve o peso com vírgula.</span><span class="espera">aparece em "Minhas contagens". Você não vê o saldo do ERP nem a contagem de outra pessoa.</span><span class="pergunta">quantos toques foram necessários?</span></label></li>
+      <li class="passo"><input type="checkbox" id="p08"><label for="p08"><span>Digite o código de barras de <b class="prod" data-p="cod">o produto com código</b> na busca, ou passe o leitor se houver um, e conte a prateleira.</span><span class="espera">o produto abre direto na quantidade.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p09"><label for="p09"><span>Toque em <span class="botao">Trocar produto</span>, abra de novo <b class="prod" data-p="cod">o produto com código</b> e tente salvar <code>2,5</code>.</span><span class="espera">a contagem é recusada com o aviso de que a unidade não aceita fração.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p10"><label for="p10"><span><strong>Sem internet:</strong> ligue o modo avião e conte mais um produto da prateleira. Desligue o modo avião e toque em <span class="botao">Enviar agora</span>, ou aguarde até 30 segundos.</span><span class="espera">o produto fica em "Aguardando envio" e depois é enviado uma única vez.</span></label></li>
     </ol>
     <h3>Operador B</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p10"><label for="p10"><span>Abra a mesma sessão, busque a Banana e conte <code>13</code>, sem perguntar o que o Operador A contou.</span><span class="espera">a contagem é salva normalmente, sem mostrar a do colega.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p11"><label for="p11"><span>Abra a mesma contagem, pese <b class="prod" data-p="kg">o produto a quilo</b> por conta própria e salve, sem perguntar o que o Operador A contou.</span><span class="espera">a contagem é salva normalmente, sem mostrar a do colega.</span></label></li>
     </ol>
     <h3>Operador A e Operador B, ao mesmo tempo</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p11"><label for="p11"><span>Combinem e salvem juntos: Operador A conta Farinha <code>4</code>, Operador B conta Refrigerante <code>3</code>.</span><span class="espera">as duas contagens são salvas, sem erro e sem demora perceptível.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p12"><label for="p12"><span>Bloqueiem a tela por alguns minutos e voltem.</span><span class="espera">continua logado e na mesma tela.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p12"><label for="p12"><span>Dividam o resto da <b class="prod" data-p="setor">prateleira</b> e contem tudo, cada um a sua metade.</span><span class="espera">as contagens são salvas, sem erro e sem demora perceptível.</span><span class="pergunta">esse ritmo serve para um corredor inteiro?</span></label></li>
+      <li class="passo"><input type="checkbox" id="p13"><label for="p13"><span>Bloqueiem a tela por alguns minutos e voltem.</span><span class="espera">continua logado e na mesma tela.</span></label></li>
     </ol>
     <h3>Gerente</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p13"><label for="p13"><span>Na aba <span class="botao">Revisar</span>, veja a lista e toque em <span class="botao">Terminar contagem e revisar</span>.</span><span class="espera">a Banana aparece como "Precisa de revisão", com "Contagens diferentes". As duas contagens não são somadas.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p14"><label for="p14"><span>Abra a Banana e toque em <span class="botao">Consultar saldo no ERP</span>.</span><span class="espera">mostra o saldo de 20,5 KG, com o aviso de que nada é alterado no ERP.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p15"><label for="p15"><span>Escolha a contagem de 12,5, escreva uma justificativa e toque em <span class="botao">Aceitar a contagem escolhida</span>.</span><span class="espera">a Banana fica como "Decidido", com 12,5 aceito.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p16"><label for="p16"><span>Abra o Arroz, toque em <span class="botao">Pedir reconferência</span>, escreva o motivo e escolha o Operador A.</span><span class="espera">o Arroz fica como "Reconferência pedida".</span></label></li>
+      <li class="passo"><input type="checkbox" id="p14"><label for="p14"><span>Na contagem, abra a aba <span class="botao">Revisar</span> e toque em <span class="botao">Terminar contagem e revisar</span>.</span><span class="espera">se os dois pesos de <b class="prod" data-p="kg">o produto a quilo</b> forem diferentes, ele aparece como "Precisa de revisão", com "Contagens diferentes", sem somar as duas. Se forem iguais, fica como contado. Os produtos não contados não aparecem e não viram zero.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p15"><label for="p15"><span>Abra <b class="prod" data-p="kg">o produto a quilo</b> e toque em <span class="botao">Consultar saldo no ERP</span>. Ao mesmo tempo, peça a alguém para ver o saldo desse produto no SysOrdem, no computador.</span><span class="espera">mostra o mesmo saldo que o SysOrdem, com o aviso de que nada é alterado no ERP.</span><span class="pergunta">se os saldos forem diferentes, anote os dois e o horário. É o ponto mais importante deste treino.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p16"><label for="p16"><span>Escolha a contagem certa, escreva uma justificativa e toque em <span class="botao">Aceitar a contagem escolhida</span>.</span><span class="espera">o produto fica como "Decidido", com a quantidade escolhida.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p17"><label for="p17"><span>Abra <b class="prod" data-p="cod">o produto com código</b>, toque em <span class="botao">Pedir reconferência</span>, escreva o motivo e escolha o Operador A.</span><span class="espera">o produto fica como "Reconferência pedida".</span></label></li>
     </ol>
     <h3>Operador A</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p17"><label for="p17"><span>Na sessão, procure <span class="botao">Reconferências para fazer</span>, abra o Arroz e conte <code>11</code>.</span><span class="espera">o pedido aparece para o Operador A, e não para o Operador B.</span><span class="pergunta">deu para perceber sozinho que havia uma reconferência?</span></label></li>
+      <li class="passo"><input type="checkbox" id="p18"><label for="p18"><span>Na contagem, procure <span class="botao">Reconferências para fazer</span>, abra <b class="prod" data-p="cod">o produto com código</b> e conte de novo.</span><span class="espera">o pedido aparece para o Operador A e não para o Operador B.</span><span class="pergunta">deu para perceber sozinho que havia uma reconferência?</span></label></li>
     </ol>
     <h3>Gerente</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p18"><label for="p18"><span>Volte a <span class="botao">Revisar</span>, confira o Arroz e toque em <span class="botao">Encerrar sessão</span> e <span class="botao">Confirmar encerramento</span>.</span><span class="espera">o Arroz aparece com 11 aceito, e a sessão encerra avisando que nada foi enviado ao ERP.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p19"><label for="p19"><span>Volte a <span class="botao">Revisar</span>, aceite a reconferência e toque em <span class="botao">Encerrar contagem</span> e <span class="botao">Confirmar encerramento</span>.</span><span class="espera">a contagem encerra avisando que nada foi enviado ao ERP.</span></label></li>
     </ol>
     <h3>Operador B</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p19"><label for="p19"><span>Em <span class="botao">Inventário</span>, toque em <span class="botao">Ver encerradas e canceladas</span> e abra a sessão.</span><span class="espera">aparece "Esta sessão não aceita mais contagens."</span></label></li>
+      <li class="passo"><input type="checkbox" id="p20"><label for="p20"><span>Em <span class="botao">Contar estoque</span>, toque em <span class="botao">Ver as já encerradas e canceladas</span> e abra a contagem.</span><span class="espera">aparece que a contagem já foi fechada e não aceita mais produtos.</span></label></li>
     </ol>
 
-    <h2>Parte 2: Recebimento</h2>
-    <p class="nota">O recebimento exige internet. Se alguém ficar sem rede, a tela avisa e nada é salvo.</p>
+    <h2>Parte 2: Receber mercadoria</h2>
+    <p class="nota">Use a próxima entrega de verdade, com a nota na mão. O recebimento exige internet: sem rede, a tela avisa e nada é salvo. Ele não altera o estoque no SysOrdem, então dê a entrada lá como de costume.</p>
     <h3>Operador A</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p20"><label for="p20"><span>Em <span class="botao">Recebimento</span>, toque em <span class="botao">Novo recebimento</span>. Use o local <code>Salão de teste</code>, fornecedor <code>Fornecedor Teste</code>, CNPJ <code>00000000000000</code>, nota <code>1001</code>, série <code>1</code>.</span><span class="espera">o recebimento abre como Rascunho.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p21"><label for="p21"><span>Lance o Feijão: recebido <code>10</code>, esperado <code>12</code>.</span><span class="espera">o item mostra "Falta 2 UN".</span></label></li>
-      <li class="passo"><input type="checkbox" id="p22"><label for="p22"><span>Lance o Arroz: recebido <code>20</code>, rejeitado <code>3</code>, motivo Avaria.</span><span class="espera">o campo Aceito mostra 17 enquanto você digita. Sem motivo, o sistema não salva.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p23"><label for="p23"><span>Lance a Banana com recebido <code>5,250</code>. Depois toque em <span class="botao">Editar</span> e mude para <code>5,5</code>.</span><span class="espera">o item passa a mostrar 5,5 KG.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p24"><label for="p24"><span>Tente lançar a Farinha com recebido <code>1</code> e a validade de ontem. Depois toque em <span class="botao">Voltar</span>.</span><span class="espera">o sistema recusa, com o aviso de que produto vencido não pode ser aceito.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p25"><label for="p25"><span>Lance o Refrigerante com recebido <code>1</code>. Depois toque em <span class="botao">Remover</span> e <span class="botao">Confirmar remoção</span>.</span><span class="espera">o item some da lista. Ficam 3 itens.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p26"><label for="p26"><span>Procure o botão de finalizar.</span><span class="espera">ele não aparece. A tela diz que finalizar ou cancelar é com um gerente ou administrador.</span></label></li>
-    </ol>
-    <h3>Gerente</h3>
-    <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p27"><label for="p27"><span>Abra o recebimento da nota 1001 e toque em <span class="botao">Finalizar recebimento</span>.</span><span class="espera">o resumo mostra 3 itens, 1 com falta, 0 com excesso e 1 com rejeição. A confirmação só libera depois de escolher o que fazer com as faltas.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p28"><label for="p28"><span>Escolha <span class="botao">Entrega parcial</span> e toque em <span class="botao">Confirmar finalização</span>.</span><span class="espera">fica como Finalizado, com as faltas pendentes e sem botões de edição.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p21"><label for="p21"><span>Na Início, toque em <span class="botao">Receber mercadoria</span> e em <span class="botao">+ Começar um recebimento</span>. Preencha fornecedor, CNPJ, número e série como estão na nota.</span><span class="espera">o recebimento abre como Rascunho. Na Início do gerente aparece "1 recebimento para finalizar".</span></label></li>
+      <li class="passo"><input type="checkbox" id="p22"><label for="p22"><span>Confira e lance cada item: o recebido de verdade e o esperado da nota. Se algo chegou avariado, informe o rejeitado e o motivo.</span><span class="espera">o campo Aceito é calculado enquanto você digita, e o item mostra falta ou excesso quando houver. Sem motivo, a rejeição não é salva.</span><span class="pergunta">quanto tempo levou, comparado com a conferência no papel?</span></label></li>
+      <li class="passo"><input type="checkbox" id="p23"><label for="p23"><span>Procure o botão de finalizar.</span><span class="espera">ele não aparece. A tela diz que finalizar ou cancelar é com um gerente ou administrador.</span></label></li>
     </ol>
     <h3>Operador B</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p29"><label for="p29"><span>Crie outro recebimento com o mesmo fornecedor, CNPJ, nota <code>1001</code> e série <code>1</code>.</span><span class="espera">o sistema recusa, avisando que a nota já foi registrada.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p30"><label for="p30"><span>Troque a nota para <code>1002</code> e crie.</span><span class="espera">o recebimento abre como Rascunho.</span></label></li>
-    </ol>
-    <h3>Auditor</h3>
-    <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p31"><label for="p31"><span>Abra a nota 1002 em <span class="botao">Recebimento</span> e a sessão de <span class="botao">Inventário</span> encerrada.</span><span class="espera">você consegue ver tudo, mas não há botão para criar, alterar, finalizar ou cancelar.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p24"><label for="p24"><span>Tente começar outro recebimento com o mesmo fornecedor, CNPJ, número e série. Depois toque em <span class="botao">Voltar</span>.</span><span class="espera">o sistema recusa, avisando que a nota já foi registrada.</span></label></li>
     </ol>
     <h3>Gerente</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p32"><label for="p32"><span>Abra a nota 1002, toque em <span class="botao">Cancelar recebimento</span> e tente o motivo <code>abc</code>.</span><span class="espera">aparece "Explique o motivo com pelo menos 5 letras."</span></label></li>
-      <li class="passo"><input type="checkbox" id="p33"><label for="p33"><span>Escreva <code>Teste da equipe</code> e toque em <span class="botao">Confirmar cancelamento</span>.</span><span class="espera">fica como Cancelado, com o motivo e o horário na tela.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p25"><label for="p25"><span>Abra o recebimento pelo aviso da Início e toque em <span class="botao">Finalizar recebimento</span>.</span><span class="espera">o resumo mostra os itens, as faltas, os excessos e as rejeições. Se houver falta, a confirmação só libera depois de escolher o que fazer com ela.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p26"><label for="p26"><span>Confirme a finalização.</span><span class="espera">fica como Finalizado, sem botões de edição.</span></label></li>
     </ol>
 
-    <h2>Parte 3: Validade à noite</h2>
-    <p class="nota">Faça depois das 21h no horário de Brasília. Antes disso, este teste não comprova a correção.</p>
-    <h3>Qualquer operador</h3>
+    <h2>Parte 3: Consumo interno</h2>
+    <h3>Operador A, ou o gerente se o departamento for "Centralizado"</h3>
     <ol class="passos">
-      <li class="passo"><input type="checkbox" id="p34"><label for="p34"><span>Crie um recebimento com o fornecedor <code>Fornecedor Teste</code> e a nota <code>1003</code> e lance o Arroz com recebido <code>1</code> e a validade de hoje.</span><span class="espera">o item é aceito.</span></label></li>
-      <li class="passo"><input type="checkbox" id="p35"><label for="p35"><span>Tente lançar o Feijão com recebido <code>1</code> e a validade de ontem.</span><span class="espera">o sistema recusa, com o aviso de que produto vencido não pode ser aceito.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p27"><label for="p27"><span>Na Início, toque em <span class="botao">Consumo interno</span> e em <span class="botao">+ Registrar um consumo</span>. Escolha o departamento e a finalidade, busque <b class="prod" data-p="uso">o produto de uso da equipe</b> e informe a quantidade usada de verdade.</span><span class="espera">o consumo fica em "Esperando aprovação".</span></label></li>
+    </ol>
+    <h3>Gerente</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p28"><label for="p28"><span>Na Início, toque em "consumo para aprovar" e aprove.</span><span class="espera">fica como Aprovado, com o aviso de que o estoque do ERP ainda não é baixado.</span><span class="nota">Se foi o próprio gerente que registrou, o aviso não aparece para ele e o botão Aprovar também não: quem aprova é o administrador.</span></label></li>
     </ol>
 
-    <h2>Parte 4: Uso no dia a dia</h2>
+    <h2>Parte 4: Perdas e avarias</h2>
+    <h3>Operador B</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p29"><label for="p29"><span>Na Início, toque em <span class="botao">Perdas e avarias</span> e em <span class="botao">+ Registrar uma perda</span>. Busque <b class="prod" data-p="perda">o produto avariado</b>, escolha o que aconteceu e informe a quantidade.</span><span class="espera">a perda fica esperando aprovação. Na Início do gerente aparece "1 perda para aprovar".</span></label></li>
+    </ol>
+    <h3>Gerente</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p30"><label for="p30"><span>Abra a perda pela Início e toque em <span class="botao">Pedir correção</span>, com o motivo <code>Confira a quantidade</code>.</span><span class="espera">na Início do Operador B aparece "1 perda para corrigir".</span></label></li>
+    </ol>
+    <h3>Operador B</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p31"><label for="p31"><span>Toque no aviso, confira a quantidade, toque em <span class="botao">Corrigir</span> e reenvie.</span><span class="espera">a perda volta a esperar aprovação.</span><span class="pergunta">ficou claro o que o gerente pediu para corrigir?</span></label></li>
+    </ol>
+    <h3>Gerente</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p32"><label for="p32"><span>Aprove a perda.</span><span class="espera">fica como Aprovada, com o aviso de que o estoque do ERP ainda não é baixado.</span></label></li>
+    </ol>
+
+    <h2>Parte 5: Devolver ao fornecedor</h2>
+    <p class="nota">Use uma devolução de verdade, se houver. Se não houver, faça como treino e cancele no passo 34.</p>
+    <h3>Operador A</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p33"><label for="p33"><span>Na Início, toque em <span class="botao">Devolver ao fornecedor</span> e em <span class="botao">+ Registrar uma devolução</span>. Escolha o recebimento da Parte 2 como origem, ou "Não passou pelo recebimento do sistema". Escolha o produto, a quantidade, a modalidade (troca, crédito ou sem reposição) e o motivo.</span><span class="espera">a devolução fica esperando aprovação.</span></label></li>
+    </ol>
+    <h3>Gerente</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p34"><label for="p34"><span><strong>Se for de verdade:</strong> aprove. <strong>Se for treino:</strong> toque em <span class="botao">Cancelar devolução</span> com o motivo <code>Treino da equipe</code>.</span><span class="espera">de verdade: "Aprovada, aguardando coleta", e a Início mostra "1 devolução esperando coleta". Treino: fica como Cancelada, com o motivo na tela.</span></label></li>
+      <li class="passo"><input type="checkbox" id="p35"><label for="p35"><span><strong>Só se for de verdade</strong>, quando o fornecedor buscar: <span class="botao">Registrar coleta</span>. Depois, ao receber o crédito ou a reposição, registre na mesma tela.</span><span class="espera">a devolução passa para Coletada e, no fim, para Concluída. Nenhuma nota é emitida pelo sistema.</span></label></li>
+    </ol>
+
+    <h2>Parte 6: Auditor (opcional)</h2>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p36"><label for="p36"><span>Entre com a conta de auditor e abra, pelos atalhos da Início, a contagem encerrada, o recebimento, o consumo, a perda e a devolução.</span><span class="espera">dá para ver tudo, mas não há botão para registrar, aprovar, finalizar ou cancelar.</span></label></li>
+    </ol>
+
+    <h2>Para terminar</h2>
+    <h3>Gerente</h3>
+    <ol class="passos">
+      <li class="passo"><input type="checkbox" id="p37"><label for="p37"><span>Cancele o que tiver sido só treino e ainda estiver aberto, com o motivo <code>Treino da equipe</code>. Na Início, veja o que ainda está em "Aguardando você".</span><span class="espera">sobra só o que é de verdade.</span></label></li>
+    </ol>
+
+    <h2>Uso no dia a dia</h2>
     <section class="bloco">
-      <p>Cada pessoa responde com suas palavras, depois de usar o sistema.</p>
+      <p>Cada pessoa responde com as próprias palavras, depois do treino.</p>
       <ul>
+        <li>Na tela Início, ficou claro por onde começar?</li>
+        <li>O aviso "Aguardando você" mostrou o que você tinha para fazer?</li>
+        <li>Algum nome de botão ou de tela não fez sentido?</li>
         <li>Com luz fraca, de luvas e com uma mão só, dá para usar?</li>
-        <li>O ritmo de contagem serve para um corredor inteiro?</li>
-        <li>A falta da leitura de código de barras pela câmera atrapalha muito?</li>
-        <li>Lançar um recebimento é mais rápido ou mais lento do que o processo atual?</li>
-        <li>Depois de 30 minutos de uso, a bateria e o login se comportaram bem?</li>
+        <li>A falta da leitura do código de barras pela câmera atrapalha muito?</li>
+        <li>Depois de uma hora de uso, a bateria e o login se comportaram bem?</li>
         <li>O que você mudaria primeiro?</li>
       </ul>
     </section>
@@ -211,19 +255,20 @@ button { font: 700 15px var(--font); min-height: 44px; padding: 0 16px; border-r
     <section class="bloco">
       <p>Estes pontos já são conhecidos. Conte se atrapalharem, mas não precisa registrar como erro.</p>
       <ul>
-        <li>Leitura de código de barras pela câmera.</li>
+        <li>Nada é enviado ao SysOrdem: contagem, recebimento, consumo, perda e devolução não mudam o estoque de lá.</li>
+        <li>Leitura do código de barras pela câmera.</li>
         <li>Recebimento sem internet.</li>
-        <li>Envio de contagens ou recebimentos ao ERP.</li>
-        <li>Edição de lote e validade: é preciso remover o item e lançar de novo.</li>
+        <li>Edição de lote e validade no recebimento: é preciso remover o item e lançar de novo.</li>
         <li>Sem internet, a busca só encontra produtos já consultados naquele aparelho.</li>
       </ul>
     </section>
 
     <h2>Como relatar um problema</h2>
     <section class="bloco">
-      <p>Copie o modelo, preencha, junte uma foto da tela se puder e envie ao responsável pelo teste.</p>
+      <p>Na tela com problema, toque no selo do rodapé (começa com "Tela MPI-"): ele copia o código da tela e a versão. Cole junto com o modelo abaixo, preencha, junte uma foto da tela se puder e envie ao responsável pelo treino.</p>
       <pre id="modelo">Passo:
 Papel:
+Código da tela:
 Celular e navegador:
 O que fiz:
 O que aconteceu:
@@ -237,12 +282,13 @@ Horário:</pre>
 
 <script>
 (function () {
-  var CHAVE = "roteiro-equipe-marcas";
+  function ler(chave) { try { return JSON.parse(localStorage.getItem(chave)) || {}; } catch (e) { return {}; } }
+  function gravar(chave, valor) { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) { /* vale só nesta visita */ } }
+
+  var CHAVE = "roteiro-cristal-marcas";
   var caixas = Array.prototype.slice.call(document.querySelectorAll(".passo input"));
   var saida = document.getElementById("progresso");
-  var marcas = {};
-  try { marcas = JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { marcas = {}; }
-
+  var marcas = ler(CHAVE);
   function atualizar() {
     var feitos = caixas.filter(function (c) { return c.checked; }).length;
     saida.textContent = feitos + " de " + caixas.length + " passos concluídos";
@@ -251,11 +297,34 @@ Horário:</pre>
     caixa.checked = marcas[caixa.id] === true;
     caixa.addEventListener("change", function () {
       marcas[caixa.id] = caixa.checked;
-      try { localStorage.setItem(CHAVE, JSON.stringify(marcas)); } catch (e) { /* as marcas valem só nesta visita */ }
+      gravar(CHAVE, marcas);
       atualizar();
     });
   });
   atualizar();
+
+  // Os nomes escolhidos pela equipe substituem as descrições genéricas nos passos.
+  var CHAVE_CAMPOS = "roteiro-cristal-produtos";
+  var campos = ler(CHAVE_CAMPOS);
+  var lugares = Array.prototype.slice.call(document.querySelectorAll(".prod"));
+  lugares.forEach(function (el) { el.setAttribute("data-padrao", el.textContent); });
+  function preencher() {
+    lugares.forEach(function (el) {
+      var valor = (campos[el.getAttribute("data-p")] || "").trim();
+      el.textContent = valor || el.getAttribute("data-padrao");
+      el.classList.toggle("prod--vazio", !valor);
+    });
+  }
+  Array.prototype.slice.call(document.querySelectorAll("[data-campo]")).forEach(function (input) {
+    var nome = input.getAttribute("data-campo");
+    input.value = campos[nome] || "";
+    input.addEventListener("input", function () {
+      campos[nome] = input.value;
+      gravar(CHAVE_CAMPOS, campos);
+      preencher();
+    });
+  });
+  preencher();
 
   var modelo = document.getElementById("modelo");
   var aviso = document.getElementById("copiado");

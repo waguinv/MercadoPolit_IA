@@ -1,6 +1,6 @@
 # Roteiro de teste no celular
 
-Teste pela rede local, sem deploy: o computador serve o sistema e o celular abre pelo Wi-Fi. Só há **dados fictícios e ERP simulado**.
+Teste pela rede local, sem deploy: o computador serve o sistema e o celular abre pelo Wi-Fi. Só há **dados fictícios e ERP simulado**. O treino da equipe com os dados do Cristal está em [`ROTEIRO_EQUIPE.html`](ROTEIRO_EQUIPE.html).
 E-mails e senha de teste estão em [`scripts/dev_local.py`](../scripts/dev_local.py).
 
 ## Preparar
@@ -28,11 +28,11 @@ precisam de HTTPS com certificado válido, ou seja, de um ambiente publicado. A 
 Anote o modelo do celular, o navegador e o que estranhar. Peça para cada pessoa fazer sozinha, sem ajuda: onde ela travar é o que mais interessa.
 
 ### Como gerente
-1. Entre e crie uma sessão no local **Salão da loja**.
+1. Entre. Na tela Início, toque em **Contar estoque** e comece uma contagem no local **Salão da loja**.
 2. A tela ficou legível? Algum botão ficou pequeno ou escondido pelo teclado ou pelo menu inferior?
 
 ### Como operador (de preferência em outro celular)
-3. Entre e abra a sessão.
+3. Entre e toque no aviso da contagem aberta, na tela Início.
 4. Busque um produto por nome. O teclado atrapalhou?
 5. Digite a quantidade com vírgula em um produto em quilos, como **Banana Prata**, e salve. Quantas toques foram necessários?
 6. Conte 10 produtos em sequência. O ritmo é aceitável para um corredor inteiro?
@@ -44,7 +44,7 @@ Anote o modelo do celular, o navegador e o que estranhar. Peça para cada pessoa
 ### Como gerente de novo
 11. Em Revisar, abra o item divergente, consulte o ERP e aceite uma contagem com justificativa.
 12. Peça uma reconferência de outro item. Ela apareceu para o operador?
-13. Termine a contagem e encerre a sessão.
+13. Termine a contagem e encerre.
 
 ### No uso real
 14. Luz fraca, luvas e uma mão só: dá para usar?
