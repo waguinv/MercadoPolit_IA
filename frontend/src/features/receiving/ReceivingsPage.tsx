@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Badge, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
+import { Badge, EmptyState, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { canCount, useUser } from "../../lib/auth";
 import { formatDate } from "../../lib/format";
@@ -101,42 +101,48 @@ export function ReceivingsPage() {
   const locationName = new Map((locations.data ?? []).map((l) => [l.id, `${l.storeName} · ${l.name}`]));
 
   return (
-    <Shell title="MercadoPilot" subtitle="Recebimentos">
-      {canCount(user) && !creating && <button className="primary block" onClick={() => setCreating(true)}>Novo recebimento</button>}
+    <Shell title="Receber mercadoria" back="/" icon="recebimento"
+      help="Quando o fornecedor entregar, registre aqui o que chegou, o que foi aceito e o que voltou.">
+      {canCount(user) && !creating && <button className="primary block grande" onClick={() => setCreating(true)}>+ Começar um recebimento</button>}
       {creating && (locations.data
         ? <NewReceivingForm locations={locations.data} onCancel={() => setCreating(false)} />
         : <ErrorBox message={locations.error ?? "Carregando locais…"} />)}
-      <Loaded state={receivings}>
-        {(data) => {
-          const visible = data.filter((r) => showAll || r.status === "draft");
-          return (
-            <>
-              <ul className="list">
-                {visible.map((r) => (
-                  <li key={r.id}>
-                    <Link to={`/recebimentos/${r.id}`} className="card link-card">
-                      <div className="row between">
-                        <strong>{r.supplier_name}</strong>
-                        <Badge status={r.status} label={RECEIVING_STATUS[r.status]} />
-                      </div>
-                      <span className="muted">
-                        {locationName.get(r.location_id) ?? "Local"}{r.document_number ? ` · Nota ${r.document_number}` : ""}
-                      </span>
-                      <span className="muted small">Recebido em {formatDate(r.received_at)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {visible.length === 0 && (
-                <p className="empty">{showAll ? "Nenhum recebimento ainda." : "Nenhum recebimento em rascunho."}</p>
-              )}
-              <button className="link" onClick={() => setShowAll(!showAll)}>
-                {showAll ? "Ver só os rascunhos" : "Ver finalizados e cancelados"}
-              </button>
-            </>
-          );
-        }}
-      </Loaded>
+      {!creating && (
+        <>
+          <Loaded state={receivings}>
+            {(data) => {
+              const visible = data.filter((r) => showAll || r.status === "draft");
+              return (
+                <>
+                  <ul className="list">
+                    {visible.map((r) => (
+                      <li key={r.id}>
+                        <Link to={`/recebimentos/${r.id}`} className="card link-card">
+                          <div className="row between">
+                            <strong>{r.supplier_name}</strong>
+                            <Badge status={r.status} label={RECEIVING_STATUS[r.status]} />
+                          </div>
+                          <span className="muted">
+                            {locationName.get(r.location_id) ?? "Local"}{r.document_number ? ` · Nota ${r.document_number}` : ""}
+                          </span>
+                          <span className="muted small">Recebido em {formatDate(r.received_at)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {visible.length === 0 && (
+                    <EmptyState icon="recebimento" title={showAll ? "Nenhum recebimento ainda." : "Nenhum recebimento em andamento."}
+                      text={showAll ? undefined : "Para conferir uma entrega, toque em Começar um recebimento."} />
+                  )}
+                  <button className="link" onClick={() => setShowAll(!showAll)}>
+                    {showAll ? "Ver só os em andamento" : "Ver os já finalizados e cancelados"}
+                  </button>
+                </>
+              );
+            }}
+          </Loaded>
+        </>
+      )}
     </Shell>
   );
 }

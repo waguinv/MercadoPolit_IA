@@ -36,7 +36,7 @@ export function ItemPage() {
   }
 
   return (
-    <Shell title={state.data?.item.product_name ?? "Item"} subtitle="Revisão do item" back={`/sessoes/${sessionId}`}>
+    <Shell title={state.data?.item.product_name ?? "Item"} subtitle="Revisar produto" back={`/sessoes/${sessionId}`}>
       <Loaded state={state}>
         {({ item, session, units }) => {
           const unitCode = (id: string) => units.find((u) => u.id === id)?.code ?? "";
@@ -224,7 +224,7 @@ function RecountForm({ base, item, onDone }: { base: string; item: ItemDetail; o
       <label>
         Quem deve recontar
         <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-          <option value="">Qualquer pessoa da sessão</option>
+          <option value="">Qualquer pessoa desta contagem</option>
           {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
         </select>
       </label>

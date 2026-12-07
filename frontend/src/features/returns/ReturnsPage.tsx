@@ -1,17 +1,18 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Badge, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
+import { Badge, EmptyState, ErrorBox, FilterChips, Loaded, Shell, useFiltroInicial, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useUser } from "../../lib/auth";
 import { newClientKey } from "../../lib/countQueue";
 import { formatDate, formatQty, parseQty } from "../../lib/format";
 import { RETURN_MODALITY, RETURN_STATUS, type SupplierReturn } from "../../lib/returns";
 import type { Location, Product, Unit } from "../../lib/types";
-import { MovementTabs } from "../consumption/MovementTabs";
 import { NoLocations, useLocations } from "../inventory/SessionsPage";
 import { ProductPicker } from "../receiving/ReceivingPage";
 import { emptyReturnFields, ReturnFieldsForm, returnPayload, type ReturnFields } from "./ReturnForm";
+
+const FILTROS = ["pending_approval", "needs_correction", "approved", "picked_up", "completed", "rejected", "cancelled", ""];
 
 type Loc = Location & { storeName: string };
 
@@ -90,53 +91,54 @@ function NewReturnForm({ locations, onCancel }: { locations: Loc[]; onCancel: ()
 export function ReturnsPage() {
   const user = useUser();
   const [creating, setCreating] = useState(false);
-  const [filter, setFilter] = useState("pending_approval");
+  const [filter, setFilter] = useState(useFiltroInicial("pending_approval", FILTROS));
   const list = useLoad(() => api<SupplierReturn[]>(`/supplier-returns${filter ? `?status=${filter}` : ""}`), [filter]);
   const locations = useLocations(user.id);
 
   return (
-    <Shell title="MercadoPilot" subtitle="Devoluções e trocas">
-      <MovementTabs />
+    <Shell title="Devolver ao fornecedor" back="/" icon="devolucao"
+      help="Registre aqui a mercadoria que volta para o fornecedor, seja para troca, crédito ou devolução.">
       {user.role !== "auditor" && !creating && (
-        <button className="primary block" onClick={() => setCreating(true)}>Nova devolução</button>
+        <button className="primary block grande" onClick={() => setCreating(true)}>+ Registrar uma devolução</button>
       )}
       {creating && (locations.data
         ? <NewReturnForm locations={locations.data} onCancel={() => setCreating(false)} />
         : <ErrorBox message={locations.error ?? "Carregando…"} />)}
-      <label>
-        Mostrar
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="pending_approval">Aguardando aprovação</option>
-          <option value="needs_correction">Correção pedida</option>
-          <option value="approved">Aguardando coleta</option>
-          <option value="picked_up">Coletadas</option>
-          <option value="completed">Concluídas</option>
-          <option value="rejected">Rejeitadas</option>
-          <option value="cancelled">Canceladas</option>
-          <option value="">Todas</option>
-        </select>
-      </label>
-      <Loaded state={list}>
-        {(rows) => (
-          <>
-            <ul className="list">
-              {rows.map((c) => (
-                <li key={c.id}>
-                  <Link to={`/devolucoes/${c.id}`} className="card link-card">
-                    <div className="row between">
-                      <strong>{c.product_name}</strong>
-                      <Badge status={c.status} label={RETURN_STATUS[c.status]} />
-                    </div>
-                    <span>{formatQty(c.quantity)} {c.unit_code} · {RETURN_MODALITY[c.modality]}</span>
-                    <span className="muted small">{c.supplier_name} · {formatDate(c.created_at)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {rows.length === 0 && <p className="empty">Nenhuma devolução nesta situação.</p>}
-          </>
-        )}
-      </Loaded>
+      {!creating && (
+        <>
+          <FilterChips value={filter} onChange={setFilter} options={[
+            { value: "pending_approval", label: "Esperando aprovação" },
+            { value: "needs_correction", label: "Para corrigir" },
+            { value: "approved", label: "Esperando coleta" },
+            { value: "picked_up", label: "Coletadas" },
+            { value: "completed", label: "Concluídas" },
+            { value: "rejected", label: "Rejeitadas" },
+            { value: "cancelled", label: "Canceladas" },
+            { value: "", label: "Todas" },
+          ]} />
+          <Loaded state={list}>
+            {(rows) => (
+              <>
+                <ul className="list">
+                  {rows.map((c) => (
+                    <li key={c.id}>
+                      <Link to={`/devolucoes/${c.id}`} className="card link-card">
+                        <div className="row between">
+                          <strong>{c.product_name}</strong>
+                          <Badge status={c.status} label={RETURN_STATUS[c.status]} />
+                        </div>
+                        <span>{formatQty(c.quantity)} {c.unit_code} · {RETURN_MODALITY[c.modality]}</span>
+                        <span className="muted small">{c.supplier_name} · {formatDate(c.created_at)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {rows.length === 0 && <EmptyState icon="devolucao" title="Nenhuma devolução aqui." text="Troque o filtro acima para ver as outras." />}
+              </>
+            )}
+          </Loaded>
+        </>
+      )}
     </Shell>
   );
 }

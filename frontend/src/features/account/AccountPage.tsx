@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 
-import { ErrorBox, Shell } from "../../components/ui";
+import { ErrorBox, Icon, Shell } from "../../components/ui";
 import { api, errorMessage, setAccessToken } from "../../lib/api";
-import { useUser } from "../../lib/auth";
+import { useAuth, useUser } from "../../lib/auth";
 import { ROLE } from "../../lib/format";
+
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/);
+  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1]![0] : "")).toUpperCase();
+}
 
 export function AccountPage() {
   const user = useUser();
-  const navigate = useNavigate();
+  const { logout } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -43,10 +47,16 @@ export function AccountPage() {
 
   return (
     <Shell title="Minha conta" subtitle={ROLE[user.role]} back="/">
-      <section className="card">
-        <strong>{user.full_name}</strong>
-        <span className="muted">{user.email}</span>
+      <section className="card perfil">
+        <span className="perfil__avatar" aria-hidden>{iniciais(user.full_name)}</span>
+        <div className="grow">
+          <strong>{user.full_name}</strong>
+          <span className="muted break">{user.email}</span>
+        </div>
       </section>
+      <button className="sair block" type="button" onClick={logout}>
+        <Icon name="sair" /> Sair do aplicativo
+      </button>
       <form className="card stack" onSubmit={submit}>
         <h2>Trocar senha</h2>
         <label>
@@ -65,7 +75,6 @@ export function AccountPage() {
         {done && <p className="notice ok" role="status">Senha trocada. Os outros aparelhos precisarão entrar de novo.</p>}
         <button className="primary" disabled={busy}>{busy ? "Trocando…" : "Trocar senha"}</button>
       </form>
-      <button className="voltar block" type="button" onClick={() => navigate("/")}><span aria-hidden>←</span> Voltar para o início</button>
     </Shell>
   );
 }

@@ -255,16 +255,16 @@ export function CountTab({ session, onChanged }: { session: SessionDetail; onCha
         </section>
       )}
 
-      {!active && <p className="notice">Esta sessão não aceita mais contagens.</p>}
+      {!active && <p className="notice">Esta contagem já foi fechada e não aceita mais produtos.</p>}
       {reviewOnly && !product && recounts.length === 0 && (
-        <p className="notice">Sessão em revisão: só aceita as reconferências pedidas.</p>
+        <p className="notice">Esta contagem está sendo revisada pelo gerente: só aceita as reconferências pedidas.</p>
       )}
 
       {active && !product && !reviewOnly && (
         <section className="stack">
           <label>
-            Produto
-            <input type="search" autoFocus value={search} placeholder="Nome, código ou código de barras"
+            Qual produto você vai contar?
+            <input type="search" autoFocus value={search} placeholder="Digite o nome ou passe o leitor"
               onChange={(e) => setSearch(e.target.value)} />
           </label>
           {searchNote && <p className="notice warn">{searchNote}</p>}
@@ -326,7 +326,7 @@ export function CountTab({ session, onChanged }: { session: SessionDetail; onCha
       <section className="stack">
         <h2>Minhas contagens</h2>
         {pending.length === 0 && myCounts.length === 0 ? (
-          <p className="empty">Você ainda não contou nada nesta sessão.</p>
+          <p className="empty">Você ainda não contou nenhum produto aqui. Comece buscando o produto acima.</p>
         ) : (
           <ul className="plain card">
             {pending.map((c) => (

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Badge, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
+import { Badge, EmptyState, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
 import { api, cachedGet, errorMessage } from "../../lib/api";
 import { canManage, useUser } from "../../lib/auth";
 import { formatDate, SESSION_STATUS } from "../../lib/format";
@@ -69,10 +69,10 @@ function NewSessionForm({ locations, onCancel }: { locations: (Location & { stor
 
   return (
     <form className="card stack" onSubmit={submit}>
-      <h2>Nova sessão</h2>
+      <h2>Nova contagem</h2>
       <label>
-        Nome
-        <input required maxLength={200} value={name} placeholder="Ex.: Inventário de novembro" onChange={(e) => setName(e.target.value)} />
+        Nome da contagem
+        <input required maxLength={200} value={name} placeholder="Ex.: Contagem de novembro" onChange={(e) => setName(e.target.value)} />
       </label>
       <label>
         Local de estoque
@@ -81,13 +81,13 @@ function NewSessionForm({ locations, onCancel }: { locations: (Location & { stor
         </select>
       </label>
       <label>
-        Setor (opcional)
+        Setor (não é obrigatório)
         <input maxLength={100} value={sector} placeholder="Em branco = o local inteiro" onChange={(e) => setSector(e.target.value)} />
       </label>
       {error && <ErrorBox message={error} />}
       <div className="row">
         <button className="voltar" type="button" onClick={onCancel}><span aria-hidden>←</span> Voltar</button>
-        <button className="primary grow" disabled={busy}>Criar sessão</button>
+        <button className="primary grow" disabled={busy}>Criar contagem</button>
       </div>
     </form>
   );
@@ -102,43 +102,49 @@ export function SessionsPage() {
   const locationName = new Map((locations.data ?? []).map((l) => [l.id, `${l.storeName} · ${l.name}`]));
 
   return (
-    <Shell title="MercadoPilot" subtitle="Inventários">
-      {canManage(user) && !creating && <button className="primary block" onClick={() => setCreating(true)}>Nova sessão</button>}
+    <Shell title="Contar estoque" back="/" icon="inventario"
+      help="Escolha uma contagem abaixo para contar os produtos. Cada contagem é de um local, como o depósito ou a loja.">
+      {canManage(user) && !creating && <button className="primary block grande" onClick={() => setCreating(true)}>+ Começar nova contagem</button>}
       {creating && (locations.data
         ? <NewSessionForm locations={locations.data} onCancel={() => setCreating(false)} />
         : <ErrorBox message={locations.error ?? "Carregando locais…"} />)}
-      <Loaded state={sessions}>
-        {({ data, stale }) => {
-          const visible = data.filter((s) => showAll || s.status === "open" || s.status === "in_review");
-          return (
-            <>
-              {stale && <p className="notice warn">Sem conexão: mostrando a última lista salva.</p>}
-              <ul className="list">
-                {visible.map((s) => (
-                  <li key={s.id}>
-                    <Link to={`/sessoes/${s.id}`} className="card link-card">
-                      <div className="row between">
-                        <strong>{s.name}</strong>
-                        <Badge status={s.status} label={SESSION_STATUS[s.status]} />
-                      </div>
-                      <span className="muted">
-                        {locationName.get(s.location_id) ?? "Local"}{s.sector ? ` · ${s.sector}` : ""}
-                      </span>
-                      <span className="muted small">Criada em {formatDate(s.created_at)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {visible.length === 0 && (
-                <p className="empty">{showAll ? "Nenhuma sessão ainda." : "Nenhuma sessão em andamento."}</p>
-              )}
-              <button className="link" onClick={() => setShowAll(!showAll)}>
-                {showAll ? "Ver só as em andamento" : "Ver encerradas e canceladas"}
-              </button>
-            </>
-          );
-        }}
-      </Loaded>
+      {!creating && (
+        <>
+          <Loaded state={sessions}>
+            {({ data, stale }) => {
+              const visible = data.filter((s) => showAll || s.status === "open" || s.status === "in_review");
+              return (
+                <>
+                  {stale && <p className="notice warn">Sem conexão: mostrando a última lista salva.</p>}
+                  <ul className="list">
+                    {visible.map((s) => (
+                      <li key={s.id}>
+                        <Link to={`/sessoes/${s.id}`} className="card link-card">
+                          <div className="row between">
+                            <strong>{s.name}</strong>
+                            <Badge status={s.status} label={SESSION_STATUS[s.status]} />
+                          </div>
+                          <span className="muted">
+                            {locationName.get(s.location_id) ?? "Local"}{s.sector ? ` · ${s.sector}` : ""}
+                          </span>
+                          <span className="muted small">Criada em {formatDate(s.created_at)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {visible.length === 0 && (
+                    <EmptyState icon="inventario" title={showAll ? "Nenhuma contagem ainda." : "Nenhuma contagem em andamento."}
+                      text={showAll ? undefined : canManage(user) ? "Toque em Começar nova contagem para criar uma." : "Quando o gerente abrir uma contagem, ela aparece aqui."} />
+                  )}
+                  <button className="link" onClick={() => setShowAll(!showAll)}>
+                    {showAll ? "Ver só as em andamento" : "Ver as já encerradas e canceladas"}
+                  </button>
+                </>
+              );
+            }}
+          </Loaded>
+        </>
+      )}
     </Shell>
   );
 }

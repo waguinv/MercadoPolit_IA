@@ -200,7 +200,7 @@ export function ReturnPage() {
   }
 
   return (
-    <Shell title="MercadoPilot" subtitle="Devolução ou troca" back="/devolucoes">
+    <Shell title="Devolução ao fornecedor" subtitle="Detalhes do registro" back="/devolucoes">
       <Loaded state={state}>
         {({ item, config }) => {
           const manager = canManage(user);

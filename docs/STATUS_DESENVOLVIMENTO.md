@@ -548,6 +548,28 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 - **Na tela, em tamanho de celular, com dados fictícios** (comandos enviados à página, porque a janela estava oculta; a aparência visual não foi vista em imagem): admin registrou e não pôde aprovar; gerente aprovou e registrou a coleta; sem nota disponível apareceu o caminho "Ir para Recebimentos"; com nota finalizada, reposição parcial de 0,5 de 2 KG, restando 1,5.
 - **NÃO verificado:** a migração `0012` em PostgreSQL fora do CI; pedir correção, corrigir, encerrar com crédito e devolução sem reposição pela tela (cobertos pelos testes da API); uso pela equipe no Cristal; evidência por foto; movimento no ERP, que depende de homologação.
 
+## Interface simplificada para quem não é da informática (2026-12-07, branch `redesign-interface-simples`)
+**Pedido do dono:** o app estava confuso para a equipe, que é leiga em informática.
+
+- **Tela Início nova (`MPI-INI-01`, em `/`):** saudação com o nome da pessoa e cinco atalhos grandes, com ícone, cor e frase do dia a dia:
+  Contar estoque, Receber mercadoria, Consumo interno, Perdas e avarias e Devolver ao fornecedor. A lista de contagens saiu de `/` e foi para
+  `/inventario`, mantendo o código `MPI-INV-01`.
+- **"Aguardando você":** mostra o que espera a pessoa, com um toque até a lista já filtrada (`?mostrar=`). Gerente e admin veem aprovações,
+  devoluções esperando coleta, contagens em revisão e recebimentos por finalizar; operador vê contagens abertas e recebimentos em andamento; todos
+  (menos auditor) veem o que precisam corrigir. **Respeita a segregação:** quem registrou não vê o próprio registro como "para aprovar".
+- **Menu de baixo reduzido** para Início, Configuração (só admin) e Minha conta. A aba "Movimentos" e as abas internas saíram: cada tipo é um atalho.
+- **Toda tela** tem título claro, botão Voltar grande e uma frase dizendo para que serve. Filtros viraram botões à vista no lugar da lista suspensa;
+  lista vazia explica o que fazer; enquanto um formulário está aberto, a lista some.
+- **Sair** saiu do cabeçalho (toque sem querer) e foi para Minha conta, com o atalho "Não é Fulano? Toque aqui para sair" no Início, para aparelho compartilhado.
+- **Letra e toque maiores:** texto base 17 px, campos e botões de 52 px, rótulos em negrito. "Sessão" virou "contagem" nos textos de tela.
+- Cores só dos tokens da marca (`tokens.css` sem alteração).
+- **Verificado por execução:** `npm test` (62 aprovados), `npm run build` com checagem de tipos. No navegador, em tamanho de celular, com o sistema local
+  e dados fictícios: Início como gerente e como admin; perda registrada pelo gerente não aparece para ele como pendente, mas aparece para a admin; o atalho
+  abre a lista já filtrada e o detalhe com Aprovar; criar contagem e abrir a tela de contar; Minha conta com Sair.
+- **NÃO verificado:** celular real e app instalado; tela de operador e de auditor no navegador; tela de computador; recebimento, consumo e devolução
+  abertos no navegador depois da mudança (mudaram só título, frase, filtros e vazio). `docs/ROTEIRO_EQUIPE.html` e `docs/ROTEIRO_TESTE_CELULAR.md`
+  ainda descrevem os caminhos antigos.
+
 ## Próximo passo
 1. O dono implanta seguindo "Colocar o Cristal em produção", em `docs/IMPLANTACAO.md`, e informa o resultado.
 2. Corrigir o que aparecer na operação, incluindo os saldos ainda não conferidos e os pontos abertos de `docs/SYSORDEM_CONTRATOS.md`.

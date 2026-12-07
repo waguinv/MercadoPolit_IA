@@ -31,7 +31,8 @@ describe("catálogo de telas", () => {
 
 describe("tela do endereço", () => {
   it("reconhece rotas fixas, com parâmetro e com barra no fim", () => {
-    expect(telaDoEndereco("/")?.codigo).toBe("INV-01");
+    expect(telaDoEndereco("/")?.codigo).toBe("INI-01");
+    expect(telaDoEndereco("/inventario")?.codigo).toBe("INV-01");
     expect(telaDoEndereco("/sessoes/123")?.codigo).toBe("INV-02");
     expect(telaDoEndereco("/sessoes/123/itens/9")?.codigo).toBe("INV-03");
     expect(telaDoEndereco("/recebimentos/")?.codigo).toBe("REC-01");

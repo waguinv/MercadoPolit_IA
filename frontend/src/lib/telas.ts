@@ -21,7 +21,8 @@ const T = (codigo: string, rota: string | null, nome: string, modulo: string): T
 
 export const TELAS: readonly Tela[] = [
   T("ACE-01", null, "Entrar", "Acesso"),
-  T("INV-01", "/", "Sessões de contagem", "Inventário"),
+  T("INI-01", "/", "Início", "Início"),
+  T("INV-01", "/inventario", "Contagens de estoque", "Inventário"),
   T("INV-02", "/sessoes/:sessionId", "Sessão de contagem", "Inventário"),
   T("INV-03", "/sessoes/:sessionId/itens/:itemId", "Item da contagem", "Inventário"),
   T("REC-01", "/recebimentos", "Recebimentos", "Recebimento"),

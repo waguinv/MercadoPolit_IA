@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ErroDaTela } from "./components/Suporte";
 import { Loading } from "./components/ui";
 import { AccountPage } from "./features/account/AccountPage";
+import { HomePage } from "./features/home/HomePage";
 import { ConsumptionPage } from "./features/consumption/ConsumptionPage";
 import { ConsumptionsPage } from "./features/consumption/ConsumptionsPage";
 import { LoginPage } from "./features/auth/LoginPage";
@@ -29,7 +30,8 @@ function App() {
   if (!user) return <LoginPage />;
   return (
     <Routes>
-      <Route path="/" element={<SessionsPage />} />
+      <Route path="/" element={<HomePage />} />
+      <Route path="/inventario" element={<SessionsPage />} />
       <Route path="/sessoes/:sessionId" element={<SessionPage />} />
       <Route path="/sessoes/:sessionId/itens/:itemId" element={<ItemPage />} />
       <Route path="/recebimentos" element={<ReceivingsPage />} />

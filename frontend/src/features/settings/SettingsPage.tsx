@@ -31,7 +31,7 @@ function useAction() {
 export function SettingsPage() {
   const erpLocations = useLoad(() => api<ErpLocation[]>("/erp/stock-locations").catch(() => null), []);
   return (
-    <Shell title="MercadoPilot" subtitle="Configuração">
+    <Shell title="Configuração" subtitle="Só para o administrador" back="/">
       <p className="muted small">Para começar, siga a ordem: conecte o ERP, sincronize o catálogo, cadastre lojas e locais e crie os usuários.</p>
       <ErpSection onChanged={erpLocations.reload} />
       <CatalogSection />

@@ -29,7 +29,7 @@ export function ReviewTab({ session, onChanged }: { session: SessionDetail; onCh
       </div>
 
       {session.status === "closed" && (
-        <p className="notice">Sessão encerrada em {formatDate(session.closed_at)}. A contagem foi aprovada, mas <strong>nada foi enviado ao ERP</strong>.</p>
+        <p className="notice">Contagem encerrada em {formatDate(session.closed_at)}. A contagem foi aprovada, mas <strong>nada foi enviado ao ERP</strong>.</p>
       )}
       {session.status === "cancelled" && <p className="notice">Cancelada: {session.cancel_reason}</p>}
 
@@ -106,19 +106,19 @@ function SessionActions({ session, pending, onChanged }: {
       )}
       {session.status === "in_review" && panel === null && (
         <button className="primary block" disabled={pending > 0 || session.items_total === 0} onClick={() => setPanel("close")}>
-          {pending > 0 ? `Encerrar (faltam ${pending} item(ns))` : "Encerrar sessão"}
+          {pending > 0 ? `Encerrar (faltam ${pending} item(ns))` : "Encerrar contagem"}
         </button>
       )}
       {panel === "close" && (
         <div className="card stack">
-          <p>Encerrar aprova as quantidades aceitas. Depois disso a sessão não muda mais. <strong>Nada será enviado ao ERP.</strong></p>
+          <p>Encerrar aprova as quantidades aceitas. Depois disso a contagem não muda mais. <strong>Nada será enviado ao ERP.</strong></p>
           <div className="row">
             <button className="voltar" onClick={() => setPanel(null)}><span aria-hidden>←</span> Voltar</button>
             <button className="primary grow" disabled={busy} onClick={() => void run("close")}>Confirmar encerramento</button>
           </div>
         </div>
       )}
-      {panel === null && <button className="link danger-text" onClick={() => setPanel("cancel")}>Cancelar sessão</button>}
+      {panel === null && <button className="link danger-text" onClick={() => setPanel("cancel")}>Cancelar contagem</button>}
       {panel === "cancel" && (
         <form className="card stack" onSubmit={(e: FormEvent) => {
           e.preventDefault();

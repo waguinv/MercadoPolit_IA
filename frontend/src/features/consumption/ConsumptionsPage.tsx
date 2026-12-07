@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Badge, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
+import { Badge, EmptyState, ErrorBox, FilterChips, Loaded, Shell, useFiltroInicial, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { canManage, useUser } from "../../lib/auth";
 import {
@@ -13,7 +13,8 @@ import { formatDate, formatQty, parseQty } from "../../lib/format";
 import type { Location, Product, Unit } from "../../lib/types";
 import { NoLocations, useLocations } from "../inventory/SessionsPage";
 import { ProductPicker } from "../receiving/ReceivingPage";
-import { MovementTabs } from "./MovementTabs";
+
+const FILTROS = ["pending_approval", "needs_correction", "approved", "rejected", "cancelled", ""];
 
 type Loc = Location & { storeName: string };
 
@@ -166,52 +167,53 @@ function NewConsumptionForm({ config, locations, onCancel }: {
 export function ConsumptionsPage() {
   const user = useUser();
   const [creating, setCreating] = useState(false);
-  const [filter, setFilter] = useState<string>("pending_approval");
+  const [filter, setFilter] = useState<string>(useFiltroInicial("pending_approval", FILTROS));
   const config = useLoad(() => api<ConsumptionConfig>("/consumption-config"), []);
   const list = useLoad(() => api<Consumption[]>(`/internal-consumptions${filter ? `?status=${filter}` : ""}`), [filter]);
   const locations = useLocations(user.id);
 
   return (
-    <Shell title="MercadoPilot" subtitle="Consumo interno">
-      <MovementTabs />
+    <Shell title="Consumo interno" back="/" icon="consumo"
+      help="Registre aqui os produtos da loja usados pela equipe, como café, material de limpeza ou lanche do refeitório.">
       {user.role !== "auditor" && !creating && (
-        <button className="primary block" onClick={() => setCreating(true)}>Novo consumo</button>
+        <button className="primary block grande" onClick={() => setCreating(true)}>+ Registrar um consumo</button>
       )}
       {creating && (config.data && locations.data
         ? <NewConsumptionForm config={config.data} locations={locations.data} onCancel={() => setCreating(false)} />
         : <ErrorBox message={config.error ?? locations.error ?? "Carregando…"} />)}
-      <label>
-        Mostrar
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="pending_approval">Aguardando aprovação</option>
-          <option value="needs_correction">Correção pedida</option>
-          <option value="approved">Aprovados</option>
-          <option value="rejected">Rejeitados</option>
-          <option value="cancelled">Cancelados</option>
-          <option value="">Todos</option>
-        </select>
-      </label>
-      <Loaded state={list}>
-        {(rows) => (
-          <>
-            <ul className="list">
-              {rows.map((c) => (
-                <li key={c.id}>
-                  <Link to={`/consumo/${c.id}`} className="card link-card">
-                    <div className="row between">
-                      <strong>{c.product_name}</strong>
-                      <Badge status={c.status} label={CONSUMPTION_STATUS[c.status]} />
-                    </div>
-                    <span>{formatQty(c.quantity)} {c.unit_code} · {c.department_name} · {c.purpose_name}</span>
-                    <span className="muted small">{c.consumer_name} · {formatDate(c.created_at)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {rows.length === 0 && <p className="empty">Nenhum consumo nesta situação.</p>}
-          </>
-        )}
-      </Loaded>
+      {!creating && (
+        <>
+          <FilterChips value={filter} onChange={setFilter} options={[
+            { value: "pending_approval", label: "Esperando aprovação" },
+            { value: "needs_correction", label: "Para corrigir" },
+            { value: "approved", label: "Aprovados" },
+            { value: "rejected", label: "Rejeitados" },
+            { value: "cancelled", label: "Cancelados" },
+            { value: "", label: "Todos" },
+          ]} />
+          <Loaded state={list}>
+            {(rows) => (
+              <>
+                <ul className="list">
+                  {rows.map((c) => (
+                    <li key={c.id}>
+                      <Link to={`/consumo/${c.id}`} className="card link-card">
+                        <div className="row between">
+                          <strong>{c.product_name}</strong>
+                          <Badge status={c.status} label={CONSUMPTION_STATUS[c.status]} />
+                        </div>
+                        <span>{formatQty(c.quantity)} {c.unit_code} · {c.department_name} · {c.purpose_name}</span>
+                        <span className="muted small">{c.consumer_name} · {formatDate(c.created_at)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {rows.length === 0 && <EmptyState icon="consumo" title="Nenhum consumo aqui." text="Troque o filtro acima para ver os outros." />}
+              </>
+            )}
+          </Loaded>
+        </>
+      )}
     </Shell>
   );
 }
