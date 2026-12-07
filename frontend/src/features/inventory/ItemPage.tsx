@@ -36,7 +36,7 @@ export function ItemPage() {
   }
 
   return (
-    <Shell title={state.data?.item.product_name ?? "Item"} subtitle="Revisar produto" back={`/sessoes/${sessionId}`}>
+    <Shell title={state.data?.item.product_name ?? "Item"} subtitle="Revisar produto" back={`/sessoes/${sessionId}`} icon="inventario">
       <Loaded state={state}>
         {({ item, session, units }) => {
           const unitCode = (id: string) => units.find((u) => u.id === id)?.code ?? "";

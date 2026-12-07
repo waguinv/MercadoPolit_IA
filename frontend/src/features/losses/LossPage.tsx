@@ -91,7 +91,7 @@ export function LossPage() {
   }
 
   return (
-    <Shell title="Perda ou avaria" subtitle="Detalhes do registro" back="/perdas">
+    <Shell title="Perda ou avaria" subtitle="Detalhes do registro" back="/perdas" icon="perda">
       <Loaded state={state}>
         {({ item, config }) => {
           const manager = canManage(user);

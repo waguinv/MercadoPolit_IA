@@ -577,3 +577,13 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 2. Corrigir o que aparecer na operação, incluindo os saldos ainda não conferidos e os pontos abertos de `docs/SYSORDEM_CONTRATOS.md`.
 3. Adaptar `docs/ROTEIRO_EQUIPE.html` aos dados do Cristal e fazê-lo com a equipe, incluindo a validade depois das 21h em Brasília (ainda não conferida no servidor).
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
+
+## Padrão visual único, com Configuração e Minha conta refeitas (2026-12-07)
+
+Pedido do dono do projeto: a aparência estava feia e as telas Configuração e Minha conta fugiam do padrão.
+- **Cabeçalho:** faixa verde-escura com cantos arredondados, botão de voltar redondo, título grande com o ícone da tela (na cor do assunto, a mesma dos atalhos da Início) e a explicação da tela logo abaixo. A saudação da Início passou para o cabeçalho.
+- **Configuração:** os 5 passos viraram seções que abrem e fecham, numeradas na ordem de preparo, cada uma com um resumo (situação do ERP, número de lojas, pessoas e departamentos). O passo do ERP abre sozinho quando falta conectar. Os formulários de nova loja e novo usuário só aparecem ao tocar em "+ Adicionar". Usuários aparecem com iniciais, e as ações viraram botões pequenos. A segregação usa um botão liga/desliga.
+- **Minha conta:** cartão com as iniciais, "Trocar senha" numa seção que abre e "Sair do aplicativo" no fim.
+- **Comuns:** cartões com borda, barra de baixo com destaque em pílula na aba atual e botão "Voltar" dos formulários menos pesado. Cores só dos tokens da marca.
+- **Verificado:** `npm test` (62), `npm run build` e as telas Início, Configuração (passos 3, 4 e 5 abertos), Minha conta, lista e detalhe de perdas no navegador, em 390 px, como administrador. Nenhum elemento passou da largura da tela.
+- **NÃO verificado:** celular de verdade, telas de contagem e recebimento depois da mudança, perfis de operador e auditor, tela larga de computador.

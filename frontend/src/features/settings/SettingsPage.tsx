@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 
-import { Badge, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
+import { Avatar, Badge, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useUser } from "../../lib/auth";
 import { formatDate, ROLE, STORE_TIMEZONES } from "../../lib/format";
@@ -31,8 +31,8 @@ function useAction() {
 export function SettingsPage() {
   const erpLocations = useLoad(() => api<ErpLocation[]>("/erp/stock-locations").catch(() => null), []);
   return (
-    <Shell title="Configuração" subtitle="Só para o administrador" back="/">
-      <p className="muted small">Para começar, siga a ordem: conecte o ERP, sincronize o catálogo, cadastre lojas e locais e crie os usuários.</p>
+    <Shell title="Configuração" subtitle="Só para o administrador" back="/" icon="configuracao"
+      help="Para começar, siga os passos na ordem. Toque em um passo para abrir.">
       <ErpSection onChanged={erpLocations.reload} />
       <CatalogSection />
       <StoresSection erpLocations={erpLocations.data ?? null} />
@@ -62,9 +62,12 @@ function ErpSection({ onChanged }: { onChanged: () => void | Promise<void> }) {
     await onChanged();
   };
 
+  const conn = state.data?.conn;
+  const resumo = !conn ? "Carregando…"
+    : conn.adapter === "mock" ? "ERP simulado, com dados fictícios"
+    : conn.configured ? "Conectado" : "Ainda não conectado";
   return (
-    <section className="card stack">
-      <h2>1. Conexão com o ERP</h2>
+    <Secao marca={1} titulo="Conexão com o ERP" resumo={resumo} aberta={!!conn && conn.adapter !== "mock" && !conn.configured}>
       <Loaded state={state}>
         {({ conn, connectors }) => {
           const simulated = conn.adapter === "mock";
@@ -146,7 +149,7 @@ function ErpSection({ onChanged }: { onChanged: () => void | Promise<void> }) {
           );
         }}
       </Loaded>
-    </section>
+    </Secao>
   );
 }
 
@@ -155,8 +158,7 @@ function CatalogSection() {
   const action = useAction();
   const [result, setResult] = useState<SyncResult | null>(null);
   return (
-    <section className="card stack">
-      <h2>2. Catálogo</h2>
+    <Secao marca={2} titulo="Catálogo de produtos" resumo="Copia os produtos e as unidades do ERP">
       <p className="muted small">Copia unidades e produtos do ERP. Só lê o ERP; o que sumiu de lá é desativado aqui, nunca apagado.</p>
       {action.error && <ErrorBox message={action.error} />}
       {result && (
@@ -173,7 +175,7 @@ function CatalogSection() {
         // Catálogos grandes demoram por causa do limite de requisições do ERP.
         void action.run(async () => setResult(await api<SyncResult>("/catalog/sync", { method: "POST", timeoutMs: 600_000 })));
       }}>{action.busy ? "Sincronizando…" : "Sincronizar catálogo"}</button>
-    </section>
+    </Secao>
   );
 }
 
@@ -184,10 +186,12 @@ function StoresSection({ erpLocations }: { erpLocations: ErpLocation[] | null })
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
+  const [adding, setAdding] = useState(false);
+  const total = stores.data?.length;
 
   return (
-    <section className="card stack">
-      <h2>3. Lojas e locais de estoque</h2>
+    <Secao marca={3} titulo="Lojas e locais de estoque"
+      resumo={total === undefined ? "Carregando…" : total === 0 ? "Nenhuma loja ainda" : total === 1 ? "1 loja" : `${total} lojas`}>
       <Loaded state={stores}>
         {(rows) => (
           <>
@@ -196,6 +200,7 @@ function StoresSection({ erpLocations }: { erpLocations: ErpLocation[] | null })
           </>
         )}
       </Loaded>
+      {adding ? (
       <form className="stack" onSubmit={(e: FormEvent) => {
         e.preventDefault();
         void action.run(async () => {
@@ -203,13 +208,15 @@ function StoresSection({ erpLocations }: { erpLocations: ErpLocation[] | null })
           setCode("");
           setName("");
           setTimezone(DEFAULT_TIMEZONE);
+          setAdding(false);
           await stores.reload();
         });
       }}>
+        <h3>Nova loja</h3>
         <div className="row">
           <label>
             Código
-            <input required maxLength={50} value={code} onChange={(e) => setCode(e.target.value)} />
+            <input required autoFocus maxLength={50} value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
           <label className="grow">
             Nome da loja
@@ -218,9 +225,13 @@ function StoresSection({ erpLocations }: { erpLocations: ErpLocation[] | null })
         </div>
         <TimezoneField value={timezone} onChange={setTimezone} />
         {action.error && <ErrorBox message={action.error} />}
-        <button disabled={action.busy}>Adicionar loja</button>
+        <div className="row">
+          <button className="voltar" type="button" onClick={() => setAdding(false)}><span aria-hidden>←</span> Voltar</button>
+          <button className="primary grow" disabled={action.busy}>Salvar loja</button>
+        </div>
       </form>
-    </section>
+      ) : <button onClick={() => setAdding(true)}>+ Adicionar loja</button>}
+    </Secao>
   );
 }
 
@@ -275,7 +286,7 @@ function StoreBlock({ store, erpLocations, onChanged }: {
   const [adding, setAdding] = useState(false);
 
   return (
-    <div className="stack subcard">
+    <div className="subloja">
       <strong>{store.name} <span className="muted small">({store.code})</span></strong>
       <TimezoneField value={store.timezone} disabled={zoneAction.busy} onChange={(zone) => void zoneAction.run(async () => {
         await api(`/stores/${store.id}`, { method: "PATCH", body: { timezone: zone } });
@@ -285,7 +296,7 @@ function StoreBlock({ store, erpLocations, onChanged }: {
       {zoneAction.error && <ErrorBox message={zoneAction.error} />}
       <Loaded state={locations}>
         {(rows) => (
-          <ul className="plain">
+          <ul className="plain card">
             {rows.length === 0 && <li className="muted small">Nenhum local. Sem local não é possível criar inventário.</li>}
             {rows.map((l) => <LocationRow key={l.id} location={l} erpLocations={erpLocations} onChanged={locations.reload} />)}
           </ul>
@@ -320,7 +331,7 @@ function StoreBlock({ store, erpLocations, onChanged }: {
             <button className="primary grow" disabled={action.busy}>Salvar local</button>
           </div>
         </form>
-      ) : <button onClick={() => setAdding(true)}>Adicionar local</button>}
+      ) : <button onClick={() => setAdding(true)}>+ Adicionar local</button>}
     </div>
   );
 }
@@ -334,17 +345,20 @@ function LocationRow({ location, erpLocations, onChanged }: {
     await onChanged();
   });
   return (
-    <li className="line stack">
-      <div className="row between">
-        <span>{location.name} <span className="muted small">({location.code})</span></span>
+    <li className="item">
+      <div className="item__topo">
+        <span className="item__nome">{location.name}<small>Código {location.code}</small></span>
         <Badge status={location.is_active ? "open" : "cancelled"} label={location.is_active ? "Ativo" : "Inativo"} />
       </div>
       <ErpCodeField value={location.external_code ?? ""} erpLocations={erpLocations}
         onChange={(v) => update({ external_code: v || null })} />
       {action.error && <ErrorBox message={action.error} />}
-      <button className="link" disabled={action.busy} onClick={() => update({ is_active: !location.is_active })}>
-        {location.is_active ? "Desativar local" : "Reativar local"}
-      </button>
+      <div className="acoes">
+        <button className={location.is_active ? "pequeno danger-text" : "pequeno"} disabled={action.busy}
+          onClick={() => update({ is_active: !location.is_active })}>
+          {location.is_active ? "Desativar local" : "Reativar local"}
+        </button>
+      </div>
     </li>
   );
 }
@@ -363,9 +377,9 @@ function UsersSection() {
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm({ ...form, [field]: e.target.value });
 
+  const total = state.data?.users.length;
   return (
-    <section className="card stack">
-      <h2>4. Usuários</h2>
+    <Secao marca={4} titulo="Usuários" resumo={total === undefined ? "Carregando…" : total === 1 ? "1 pessoa" : `${total} pessoas`}>
       <Loaded state={state}>
         {({ users, stores }) => (
           <>
@@ -383,6 +397,7 @@ function UsersSection() {
                   await state.reload();
                 });
               }}>
+                <h3>Nova pessoa</h3>
                 <label>
                   Nome completo
                   <input required autoFocus maxLength={200} value={form.full_name} onChange={set("full_name")} />
@@ -416,11 +431,11 @@ function UsersSection() {
                   <button className="primary grow" disabled={action.busy}>Criar usuário</button>
                 </div>
               </form>
-            ) : <button onClick={() => setAdding(true)}>Adicionar usuário</button>}
+            ) : <button onClick={() => setAdding(true)}>+ Adicionar usuário</button>}
           </>
         )}
       </Loaded>
-    </section>
+    </Secao>
   );
 }
 
@@ -433,12 +448,12 @@ function UserRow({ target, stores, onChanged }: { target: User; stores: Store[];
   const store = stores.find((s) => s.id === target.store_id)?.name ?? "Todas as lojas";
 
   return (
-    <li className="line stack">
-      <div className="row between">
-        <span>{target.full_name}<br /><span className="muted small">{target.email}</span></span>
+    <li className="item">
+      <div className="item__topo">
+        <Avatar nome={target.full_name} />
+        <span className="item__nome">{target.full_name}<small>{target.email}</small><small>{ROLE[target.role]} · {store}</small></span>
         <Badge status={target.is_active ? "open" : "cancelled"} label={target.is_active ? "Ativo" : "Inativo"} />
       </div>
-      <span className="muted small">{ROLE[target.role]} · {store}</span>
       {action.error && <ErrorBox message={action.error} />}
       {saved && <p className="notice ok" role="status">Senha redefinida. Os aparelhos dessa pessoa foram desconectados.</p>}
       {resetting ? (
@@ -461,12 +476,12 @@ function UserRow({ target, stores, onChanged }: { target: User; stores: Store[];
           </div>
         </form>
       ) : target.id !== me.id && (
-        <div className="row between">
-          <button className="link" onClick={() => {
+        <div className="acoes">
+          <button className="pequeno" onClick={() => {
             setSaved(false);
             setResetting(true);
           }}>Redefinir senha</button>
-          <button className={target.is_active ? "link danger-text" : "link"} disabled={action.busy} onClick={() => void action.run(async () => {
+          <button className={target.is_active ? "pequeno danger-text" : "pequeno"} disabled={action.busy} onClick={() => void action.run(async () => {
             await api(`/users/${target.id}`, { method: "PATCH", body: { is_active: !target.is_active } });
             await onChanged();
           })}>{target.is_active ? "Desativar" : "Reativar"}</button>

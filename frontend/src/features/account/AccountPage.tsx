@@ -1,14 +1,9 @@
 import { useState, type FormEvent } from "react";
 
-import { ErrorBox, Icon, Shell } from "../../components/ui";
+import { Avatar, ErrorBox, Icon, Secao, Shell } from "../../components/ui";
 import { api, errorMessage, setAccessToken } from "../../lib/api";
 import { useAuth, useUser } from "../../lib/auth";
 import { ROLE } from "../../lib/format";
-
-function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/);
-  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1]![0] : "")).toUpperCase();
-}
 
 export function AccountPage() {
   const user = useUser();
@@ -46,35 +41,36 @@ export function AccountPage() {
   }
 
   return (
-    <Shell title="Minha conta" subtitle={ROLE[user.role]} back="/">
+    <Shell title="Minha conta" subtitle={ROLE[user.role]} back="/" icon="conta">
       <section className="card perfil">
-        <span className="perfil__avatar" aria-hidden>{iniciais(user.full_name)}</span>
+        <Avatar nome={user.full_name} grande />
         <div className="grow">
           <strong>{user.full_name}</strong>
           <span className="muted break">{user.email}</span>
         </div>
       </section>
+      <Secao marca="cadeado" titulo="Trocar senha" resumo="Use pelo menos 12 caracteres" aberta={error !== null || done}>
+        <form className="stack" onSubmit={submit}>
+          <label>
+            Senha atual
+            <input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+          </label>
+          <label>
+            Nova senha (mínimo de 12 caracteres)
+            <input type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
+          </label>
+          <label>
+            Confirme a nova senha
+            <input type="password" autoComplete="new-password" required minLength={12} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+          </label>
+          {error && <ErrorBox message={error} />}
+          {done && <p className="notice ok" role="status">Senha trocada. Os outros aparelhos precisarão entrar de novo.</p>}
+          <button className="primary" disabled={busy}>{busy ? "Trocando…" : "Trocar senha"}</button>
+        </form>
+      </Secao>
       <button className="sair block" type="button" onClick={logout}>
         <Icon name="sair" /> Sair do aplicativo
       </button>
-      <form className="card stack" onSubmit={submit}>
-        <h2>Trocar senha</h2>
-        <label>
-          Senha atual
-          <input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
-        </label>
-        <label>
-          Nova senha (mínimo de 12 caracteres)
-          <input type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
-        </label>
-        <label>
-          Confirme a nova senha
-          <input type="password" autoComplete="new-password" required minLength={12} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
-        </label>
-        {error && <ErrorBox message={error} />}
-        {done && <p className="notice ok" role="status">Senha trocada. Os outros aparelhos precisarão entrar de novo.</p>}
-        <button className="primary" disabled={busy}>{busy ? "Trocando…" : "Trocar senha"}</button>
-      </form>
     </Shell>
   );
 }

@@ -163,7 +163,7 @@ export function ConsumptionPage() {
   }
 
   return (
-    <Shell title="Consumo interno" subtitle="Detalhes do registro" back="/consumo">
+    <Shell title="Consumo interno" subtitle="Detalhes do registro" back="/consumo" icon="consumo">
       <Loaded state={state}>
         {({ item, config }) => {
           const manager = canManage(user);

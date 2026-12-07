@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 
-import { ErrorBox, Loaded, useLoad } from "../../components/ui";
+import { ErrorBox, Loaded, Secao, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { DEPARTMENT_MODE, type ConsumptionConfig, type DepartmentMode } from "../../lib/consumption";
 
@@ -26,14 +26,15 @@ export function ConsumptionSection() {
     }
   }
 
+  const ativos = state.data?.departments.filter((d) => d.is_active).length;
   return (
-    <section className="card stack">
-      <h2>5. Consumo interno</h2>
+    <Secao marca={5} titulo="Consumo interno"
+      resumo={ativos === undefined ? "Carregando…" : ativos === 0 ? "Nenhum departamento ainda" : ativos === 1 ? "1 departamento" : `${ativos} departamentos`}>
       <Loaded state={state}>
         {(cfg) => (
           <>
-            <label className="row">
-              <input type="checkbox" checked={cfg.segregation} disabled={busy}
+            <label className="interruptor">
+              <input type="checkbox" role="switch" checked={cfg.segregation} disabled={busy}
                 onChange={(e) => void run(() => api("/consumption-config/settings", {
                   method: "PUT", body: { segregation: e.target.checked } }))} />
               <span>Segregação no consumo e nas perdas: quem registrou ou consumiu não pode aprovar (recomendado)</span>
@@ -47,8 +48,8 @@ export function ConsumptionSection() {
             <h3>Departamentos</h3>
             <ul className="plain">
               {cfg.departments.map((d) => (
-                <li key={d.id} className="row between line">
-                  <span className={d.is_active ? "" : "muted"}>{d.name}</span>
+                <li key={d.id} className="item">
+                  <span className={d.is_active ? "item__nome" : "item__nome muted"}>{d.name}</span>
                   <span className="row">
                     <select value={d.mode} disabled={busy} aria-label={`Modo de ${d.name}`}
                       onChange={(e) => void run(() => api(`/consumption-config/departments/${d.id}`, {
@@ -56,7 +57,7 @@ export function ConsumptionSection() {
                       <option value="centralized">Centralizado</option>
                       <option value="self_service">Autoatendimento</option>
                     </select>
-                    <button className="link" disabled={busy}
+                    <button className={d.is_active ? "pequeno danger-text" : "pequeno"} disabled={busy}
                       onClick={() => void run(() => api(`/consumption-config/departments/${d.id}`, {
                         method: "PATCH", body: { is_active: !d.is_active } }))}>
                       {d.is_active ? "Desativar" : "Ativar"}
@@ -92,9 +93,9 @@ export function ConsumptionSection() {
             <h3>Finalidades</h3>
             <ul className="plain">
               {cfg.purposes.map((p) => (
-                <li key={p.id} className="row between line">
-                  <span className={p.is_active ? "" : "muted"}>{p.name}</span>
-                  <button className="link" disabled={busy}
+                <li key={p.id} className="item item--linha">
+                  <span className={p.is_active ? "item__nome" : "item__nome muted"}>{p.name}</span>
+                  <button className={p.is_active ? "pequeno danger-text" : "pequeno"} disabled={busy}
                     onClick={() => void run(() => api(`/consumption-config/purposes/${p.id}`, {
                       method: "PATCH", body: { is_active: !p.is_active } }))}>
                     {p.is_active ? "Desativar" : "Ativar"}
@@ -119,6 +120,6 @@ export function ConsumptionSection() {
           </>
         )}
       </Loaded>
-    </section>
+    </Secao>
   );
 }

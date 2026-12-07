@@ -469,7 +469,7 @@ export function ReceivingPage() {
   const locations = useLocations(user.id);
 
   return (
-    <Shell title="Receber mercadoria" subtitle={receiving.data?.supplier_name ?? ""} back="/recebimentos">
+    <Shell title="Receber mercadoria" subtitle={receiving.data?.supplier_name ?? ""} back="/recebimentos" icon="recebimento">
       {units.error && <ErrorBox message={units.error} retry={units.reload} />}
       <Loaded state={receiving}>
         {(data) => {

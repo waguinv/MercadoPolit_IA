@@ -103,11 +103,7 @@ export function HomePage() {
   const primeiroNome = user.full_name.split(" ")[0] ?? user.full_name;
 
   return (
-    <Shell title="MercadoPilot" subtitle="Início">
-      <section className="ola">
-        <p className="ola__titulo">{saudacao(new Date())}, {primeiroNome}!</p>
-        <p className="ola__texto">O que você quer fazer agora?</p>
-      </section>
+    <Shell title={`${saudacao(new Date())}, ${primeiroNome}!`} subtitle="O que você quer fazer agora?">
 
       {pendencias !== "erro" && (pendencias === null || pendencias.length > 0 || user.role !== "auditor") && (
         <section className="card pendencias" aria-live="polite">

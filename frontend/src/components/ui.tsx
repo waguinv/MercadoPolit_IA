@@ -43,6 +43,12 @@ const ICONS = {
   seta: "M9 6l6 6-6 6",
   ajuda: "M12 22a10 10 0 100-20 10 10 0 000 20zM9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17v.01",
   sair: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
+  voltar: "M15 6l-6 6 6 6",
+  conexao: "M10 14a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 10a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1",
+  catalogo: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  loja: "M4 9l2-5h12l2 5M4 9h16v3a2.7 2.7 0 01-5.3 0 2.7 2.7 0 01-5.4 0A2.7 2.7 0 014 12zM5 14v7h14v-7M10 21v-4h4v4",
+  usuarios: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 010 7.5M18 15c2.5.5 4 2.5 4 6",
+  cadeado: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -57,38 +63,67 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
 }
 
 /**
- * Moldura de toda tela logada. `help` é uma frase curta, em linguagem do dia a dia, dizendo para que a tela serve:
- * quem usa o app não é da área de informática.
+ * Moldura de toda tela logada: faixa da marca com o título, o ícone da tela e, em `help`, uma frase curta,
+ * em linguagem do dia a dia, dizendo para que a tela serve. Quem usa o app não é da área de informática.
  */
 export function Shell({ title, subtitle, back, help, icon, children }: {
   title: string; subtitle?: string; back?: string; help?: ReactNode; icon?: IconName; children: ReactNode;
 }) {
   return (
     <>
-      <header className="header">
-        {back
-          ? <Link to={back} className="header__back" aria-label="Voltar"><span aria-hidden>←</span> Voltar</Link>
-          /* Abaixo de 180 px a marca usa só o símbolo (Manual da Marca) */
-          : <LogoSymbol />}
-        <div className="header__text">
-          <h1 className="header__titulo">{title}</h1>
-          {subtitle && <p className="header__sub">{subtitle}</p>}
+      <header className="topo">
+        <div className="topo__barra">
+          {back
+            ? <Link to={back} className="topo__voltar" aria-label="Voltar"><Icon name="voltar" size={26} /></Link>
+            /* Abaixo de 180 px a marca usa só o símbolo (Manual da Marca) */
+            : <LogoSymbol size={34} />}
+          <span className="topo__app">MercadoPilot</span>
         </div>
+        <div className="topo__titulo">
+          {icon && <span className={`topo__icone tom--${icon}`}><Icon name={icon} size={28} /></span>}
+          <div className="grow">
+            <h1>{title}</h1>
+            {subtitle && <p className="topo__sub">{subtitle}</p>}
+          </div>
+        </div>
+        {help && <p className="topo__dica">{help}</p>}
       </header>
       <main className="content">
         <AvisoVersao />
-        {help && (
-          <p className="dica">
-            {icon && <span className="dica__icone"><Icon name={icon} size={22} /></span>}
-            <span>{help}</span>
-          </p>
-        )}
         {children}
         <SeloTela />
       </main>
       <BottomNav />
     </>
   );
+}
+
+/** Seção que abre e fecha: a tela mostra primeiro um resumo de cada assunto, e a pessoa abre só o que precisa. */
+export function Secao({ marca, titulo, resumo, aberta, children }: {
+  marca: IconName | number; titulo: string; resumo?: ReactNode; aberta?: boolean; children: ReactNode;
+}) {
+  return (
+    <details className="card secao" open={aberta}>
+      <summary>
+        <span className="secao__marca" aria-hidden>{typeof marca === "number" ? marca : <Icon name={marca} size={24} />}</span>
+        <span className="grow secao__texto">
+          <strong>{titulo}</strong>
+          {resumo && <span className="secao__resumo">{resumo}</span>}
+        </span>
+        <span className="secao__seta" aria-hidden><Icon name="seta" size={22} /></span>
+      </summary>
+      <div className="secao__corpo">{children}</div>
+    </details>
+  );
+}
+
+export function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/);
+  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1]![0] : "")).toUpperCase();
+}
+
+export function Avatar({ nome, grande }: { nome: string; grande?: boolean }) {
+  return <span className={grande ? "avatar avatar--grande" : "avatar"} aria-hidden>{iniciais(nome)}</span>;
 }
 
 function BottomNav() {
@@ -105,7 +140,7 @@ function BottomNav() {
     <nav className="bottom-nav" aria-label="Menu principal" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
       {tabs.map((t) => (
         <Link key={t.to} to={t.to} className={t.active ? "active" : ""} aria-current={t.active ? "page" : undefined}>
-          <Icon name={t.icon} size={26} />
+          <span className="bottom-nav__icone"><Icon name={t.icon} size={24} /></span>
           <span>{t.label}</span>
         </Link>
       ))}

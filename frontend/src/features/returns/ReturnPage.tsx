@@ -200,7 +200,7 @@ export function ReturnPage() {
   }
 
   return (
-    <Shell title="Devolução ao fornecedor" subtitle="Detalhes do registro" back="/devolucoes">
+    <Shell title="Devolução ao fornecedor" subtitle="Detalhes do registro" back="/devolucoes" icon="devolucao">
       <Loaded state={state}>
         {({ item, config }) => {
           const manager = canManage(user);
