@@ -119,6 +119,12 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Publicar é tudo ou nada, com decisão registrada sobre alertas; a escala publicada não muda: correção gera nova revisão com motivo.
 - Mural A4 para imprimir e "Minha escala" no celular para quem tem usuário ligado à sua ficha na equipe.
 
+## O que existe na Etapa 6.4 (Ponto: controle interno)
+- "Marcar ponto" no celular, com a hora do servidor e localização opcional (só a distância até a loja é guardada).
+- Tela Hoje: quem está, entradas pendentes, faixas abaixo do mínimo e "Buscar cobertura" conferida pelo validador.
+- Ocorrências: o gestor decide atraso, falta ou correção de ponto; marcação nunca é apagada e nada vai para a folha automaticamente.
+- Não substitui o registro de ponto oficial (Portaria MTP 671/2021).
+
 ## Suporte: códigos de tela
 - Cada tela tem um código fixo no padrão de suporte SysOrdem (`MPI-INV-02`), definido em `frontend/src/lib/telas.ts`.
   Rota nova sem código faz o teste `telas.test.ts` falhar; códigos nunca mudam nem são reaproveitados.

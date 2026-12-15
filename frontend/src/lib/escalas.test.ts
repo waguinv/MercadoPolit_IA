@@ -55,5 +55,8 @@ describe("horários da escala", () => {
     expect(telaDoEndereco("/escalas/periodos/xyz/publicar")?.codigo).toBe("ESC-05");
     expect(telaDoEndereco("/minha-escala")?.codigo).toBe("ESC-06");
     expect(telaDoEndereco("/escalas/periodos/xyz/mural")?.codigo).toBe("ESC-07");
+    expect(telaDoEndereco("/ponto")?.codigo).toBe("PON-01");
+    expect(telaDoEndereco("/escalas/hoje")?.codigo).toBe("PON-02");
+    expect(telaDoEndereco("/escalas/ocorrencias")?.codigo).toBe("PON-03");
   });
 });

@@ -579,9 +579,64 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
 5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: 6.1 base (**concluída**, ver
    "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → 6.3 motor OR-Tools e publicação (**concluída**, ver
-   "Etapa 6.3") → **6.4 assiduidade, ponto, n8n, assistente de IA e perfis de acesso** (próxima) → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
+   "Etapa 6.3") → 6.4 assiduidade e ponto (**concluída a parte que não depende de decisão do dono**, ver "Etapa 6.4") →
+   **6.4b n8n, assistente de IA e perfis de acesso** (aguardam o dono: conta e limite da API de IA, canal de aviso, n8n na mesma VPS)
+   → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
    Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
+
+## Etapa 6.4 — Ponto: marcação pelo celular, tela Hoje, ocorrências e cobertura: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
+
+### Entregue
+- Tabelas novas (migração 0016, só cria tabelas): marcações (`wf_punches`), decisões do gestor (`wf_occurrences`) e coberturas
+  combinadas (`wf_substitutions`). Serviço `backend/app/services/workforce_attendance.py`.
+- Marcação (`PON-01`, `/ponto`): a própria pessoa marca entrada, saída para o intervalo, volta e saída, na ordem; a hora é a do servidor;
+  sem internet não marca (a tela explica); reenvio do mesmo pedido não duplica; marcação nunca é alterada nem apagada. Saída depois da
+  meia-noite fica na jornada que começou. Localização opcional: só a distância até a loja e a situação (na loja, fora do raio, sem
+  localização) ficam gravadas, nunca as coordenadas da pessoa. Atalho "Marcar ponto" no Início para quem está ligado à equipe.
+- Tela Hoje (`PON-02`, `/escalas/hoje`): equipe do dia com a situação de cada pessoa (aguardando, entrada pendente, trabalhando, no
+  intervalo, saiu, falta decidida), marcações e decisões; faixas abaixo do mínimo considerando quem realmente está (entrada pendente e
+  falta não contam; coberturas registradas contam); "Buscar cobertura" em cada faixa de hoje em diante.
+- Buscar cobertura: primeiro quem está na loja em outro setor e pode ir sem descobrir o próprio setor (se descobrir, aparece "Não pode"
+  com o motivo); depois quem está de folga, conferido pelo validador da escala (dias do regime, domingo, descanso, feriado...), com as
+  horas adicionais informadas. Registrar exige confirmar que a pessoa aceitou, refaz a conferência no servidor e recusa se não houver
+  falta naquele horário. A escala publicada não muda.
+- Ocorrências (`PON-03`, `/escalas/ocorrencias`): marcações para conferir (sem entrada depois da tolerância, entrada depois do início,
+  saída antes do fim, com a tolerância da regra "Tolerância por marcação", CLT art. 58 § 1º) e decisões do gestor: atraso, saída
+  antecipada, falta em análise, justificada (exige justificativa) ou injustificada, correção de ponto (vale o horário corrigido; a
+  marcação recebida fica como chegou) e sem ocorrência. Mudar uma decisão guarda a anterior ("Alterar decisão"). Nada é classificado
+  sozinho e nada vai para a folha.
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 359 passaram, 16 ignorados (PostgreSQL, no CI); 7 testes novos em
+  `tests/test_workforce_attendance.py` (ordem e idempotência da marcação, hora do servidor,
+  raio da loja sem guardar coordenadas, jornada depois da meia-noite, entrada pendente que vira pendência e some com a sincronização
+  repetida sem duplicar nem criar falta, decisões com histórico e correção de ponto, falta tirando a pessoa da cobertura, cobertura
+  recusada por descobrir outro setor e por regra da escala, cobertura registrada, isolamento e permissões).
+- Migração 0016: `alembic upgrade head`, `alembic check` sem diferenças, downgrade para 0015 e upgrade de novo.
+- Quebra proposital, cada uma derrubou pelo menos um teste e foi restaurada (17): ordem das marcações, idempotência, raio da loja,
+  tolerância da entrada, ausente fora da cobertura, remanejar que descobre outro setor, validador na chamada de folga, aceite da pessoa,
+  cobertura sem falta (passava sem teste na primeira rodada: teste reforçado), decisão duplicada, decisão de dia futuro, pessoa de
+  outra loja, acesso à loja na tela Hoje, jornada depois da meia-noite, correção de ponto, justificativa obrigatória, cobertura de dia passado.
+- Frontend: `npm test` (74 testes) e `npm run build` sem erro.
+- Navegador local (dados fictícios), celular: "Marcar ponto" mostrou a jornada e marcou a entrada (depois ofereceu intervalo e saída);
+  Hoje mostrou as faixas em risco e a busca de cobertura; Ocorrências abriu com o período da semana; Hoje também em tamanho de computador,
+  sem erro no console. No navegador, um dia sem escala publicada mostrava faixas em risco com "Buscar cobertura" que não funcionaria:
+  corrigido (sem escala publicada, nenhuma faixa é mostrada) e coberto por teste.
+
+### NÃO verificado
+- PostgreSQL (roda no CI depois do push) e o servidor de produção.
+- Marcação num celular real (permissão de localização, GPS, internet instável) e com a loja com coordenadas no navegador (só nos testes).
+- No navegador: registrar decisão e cobertura de fato (cobertos pelos testes da API; o cadastro local tem uma pessoa só).
+- Desempenho de "Buscar cobertura" com as 14 pessoas reais (ela confere a escala inteira para cada pessoa de folga).
+
+### Decisões e limites
+- Trocas de folga entre pessoas são feitas por "Corrigir" a escala publicada (nova revisão com motivo); não há troca à parte.
+- Cobertura de quem já está trabalhando só vale dentro do turno dela; estender o turno de alguém ainda não é oferecido.
+- A tela Hoje considera os turnos que começam no dia; o fim de um turno da véspera que passa da meia-noite não entra nas faixas do dia.
+- Apuração (extras, noturnas, banco de horas), espelho e fechamento ficam para a 6.5.
+- Ainda dependem do dono: n8n (avisos de entrada pendente e de escala publicada), assistente de IA e perfis "Gerente da loja",
+  "Departamento Pessoal" e "Funcionário".
 
 ## Etapa 6.3 — Escalas: geração automática, histórico e publicação: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
 

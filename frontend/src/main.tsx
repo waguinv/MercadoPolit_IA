@@ -27,6 +27,9 @@ import { MuralPage } from "./features/escalas/MuralPage";
 import { PeriodosPage } from "./features/escalas/PeriodosPage";
 import { PessoaPage } from "./features/escalas/PessoaPage";
 import { PublicarPage } from "./features/escalas/PublicarPage";
+import { HojePage } from "./features/ponto/HojePage";
+import { MarcarPontoPage } from "./features/ponto/MarcarPontoPage";
+import { OcorrenciasPage } from "./features/ponto/OcorrenciasPage";
 import { RegrasPage } from "./features/escalas/RegrasPage";
 import { podeVerEscalas } from "./lib/escalas";
 import { AuthProvider, isAdmin, useAuth } from "./lib/auth";
@@ -59,6 +62,9 @@ function App() {
       {podeVerEscalas(user) && <Route path="/escalas/periodos/:scheduleId/publicar" element={<PublicarPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/periodos/:scheduleId/mural" element={<MuralPage />} />}
       <Route path="/minha-escala" element={<MinhaEscalaPage />} />
+      <Route path="/ponto" element={<MarcarPontoPage />} />
+      {podeVerEscalas(user) && <Route path="/escalas/hoje" element={<HojePage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/ocorrencias" element={<OcorrenciasPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe" element={<EquipePage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe/:employeeId" element={<PessoaPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/regras" element={<RegrasPage />} />}

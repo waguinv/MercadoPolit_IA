@@ -440,3 +440,6 @@ a.botao.pequeno { min-height: 40px; padding: 0 var(--sp-3); font-size: var(--fs-
   .mural { box-shadow: none; border: 0; padding: 0; }
   .mural__rascunho { color: #000; border: 2px solid #000; padding: 2px 6px; }
 }
+
+/* ---------- etapa 6.4: linhas de lista com ação ao lado */
+.item--linha { flex-direction: row; align-items: center; justify-content: space-between; }

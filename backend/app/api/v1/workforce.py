@@ -1,4 +1,4 @@
-"""Rotas do módulo Escalas e Ponto (etapas 6.1 a 6.3).
+"""Rotas do módulo Escalas e Ponto (etapas 6.1 a 6.4).
 
 Leitura: admin, gerente e auditor. Escrita: admin e gerente.
 Regras trabalhistas: só o admin cria, valida ou encerra."""
@@ -14,6 +14,7 @@ from app.api.deps import CurrentUser, DbSession, require_roles
 from app.models.user import Role, User
 from app.schemas import workforce as sc
 from app.services import workforce as svc
+from app.services import workforce_attendance as att
 from app.services import workforce_publish as pub
 from app.services import workforce_schedule as sched
 from app.services.locations import NotFoundError
@@ -315,3 +316,55 @@ def my_schedule(db: DbSession, user: CurrentUser):
 def link_user(employee_id: UUID, body: sc.EmployeeUserLink, db: DbSession, actor: Admin):
     emp = _run(pub.link_user, db, actor, employee_id, body)
     return svc.employee_view(db, emp, with_history=True)
+
+
+# ---------- etapa 6.4: assiduidade ----------
+
+
+@router.get("/workforce/me/punch-day", response_model=sc.MyPunchDay)
+def my_punch_day(db: DbSession, user: CurrentUser):
+    """Jornada de hoje da própria pessoa: turno previsto, marcações e a próxima marcação possível."""
+    return att.my_day(db, user)
+
+
+@router.post("/workforce/me/punches", response_model=sc.PunchOut, status_code=201)
+def punch(body: sc.PunchIn, db: DbSession, user: CurrentUser):
+    """Marca ponto com a hora do servidor. Repetir o mesmo `client_request_id` devolve a mesma marcação."""
+    p = _run(att.punch, db, user, body)
+    return att.punch_view(db, p)
+
+
+@router.get("/stores/{store_id}/workforce/day", response_model=sc.DayOut)
+def day_view(store_id: UUID, db: DbSession, user: Reader, day: date | None = None):
+    """Tela Hoje: quem entra, quem está, entradas pendentes, ausências decididas e faixas em risco."""
+    return _run(att.day_view, db, user, store_id, day)
+
+
+@router.get("/stores/{store_id}/workforce/coverage-candidates", response_model=sc.CandidatesOut)
+def coverage_candidates(
+    store_id: UUID,
+    db: DbSession,
+    user: Reader,
+    day: date,
+    sector_id: UUID,
+    start: Annotated[int, Query(ge=0, le=1439)],
+    end: Annotated[int, Query(ge=1, le=1440)],
+):
+    return _run(att.candidates, db, user, store_id, day, sector_id, start, end)
+
+
+@router.post("/stores/{store_id}/workforce/substitutions", response_model=sc.SubstitutionOut, status_code=201)
+def substitute(store_id: UUID, body: sc.SubstitutionIn, db: DbSession, actor: Writer):
+    sub = _run(att.substitute, db, actor, store_id, body)
+    return att.substitution_view(db, actor, sub)
+
+
+@router.get("/stores/{store_id}/workforce/occurrences", response_model=sc.OccurrencesOut)
+def occurrences(store_id: UUID, db: DbSession, user: Reader, start: date, end: date):
+    return _run(att.occurrences, db, user, store_id, start, end)
+
+
+@router.post("/stores/{store_id}/workforce/occurrences", response_model=sc.OccurrenceOut, status_code=201)
+def decide(store_id: UUID, body: sc.OccurrenceIn, db: DbSession, actor: Writer):
+    """Decisão do gestor sobre a jornada (atraso, falta, correção). Não altera marcações nem a escala."""
+    return att.occurrence_view(_run(att.decide, db, actor, store_id, body))

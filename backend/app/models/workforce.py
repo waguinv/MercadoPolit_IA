@@ -264,3 +264,88 @@ class WfAssignment(IdMixin, TimestampMixin, Base):
     break_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     break_start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+
+
+# ---------- etapa 6.4: assiduidade ----------
+
+
+class WfPunch(IdMixin, Base):
+    """Marcação feita pela própria pessoa no celular. Nunca é alterada nem apagada.
+
+    Hora do servidor. Da localização só ficam a distância até a loja e a situação (dentro, fora, sem
+    localização): as coordenadas da pessoa não são guardadas."""
+
+    __tablename__ = "wf_punches"
+    __table_args__ = (UniqueConstraint("user_id", "client_request_id", name="uq_wf_punch_idem"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(20))  # entrada | saida_intervalo | volta_intervalo | saida
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    journey_day: Mapped[date] = mapped_column(Date, index=True)  # data local da jornada
+    source: Mapped[str] = mapped_column(String(20), default="app")
+    # dentro | fora | sem_localizacao | loja_sem_coordenadas
+    location_status: Mapped[str] = mapped_column(String(30))
+    distance_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    client_request_id: Mapped[str] = mapped_column(String(64))
+
+
+class WfOccurrence(IdMixin, Base):
+    """Decisão do gestor sobre a jornada de um dia (atraso, saída antecipada, falta, correção de ponto).
+
+    Não altera a escala nem as marcações. Mudar a decisão grava outra linha e marca a anterior como
+    substituída: o histórico fica."""
+
+    __tablename__ = "wf_occurrences"
+    __table_args__ = (UniqueConstraint("organization_id", "client_request_id", name="uq_wf_occurrence_idem"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    corrected_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    corrected_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    decided_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    supersedes_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("wf_occurrences.id", name="fk_wf_occurrences_supersedes_id"), nullable=True
+    )
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)
+    client_request_id: Mapped[str] = mapped_column(String(64))
+
+
+class WfSubstitution(IdMixin, Base):
+    """Cobertura combinada pelo gestor: quem cobre, em que setor e de que hora a que hora.
+
+    Não muda a escala publicada; entra na cobertura do dia (tela Hoje)."""
+
+    __tablename__ = "wf_substitutions"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "client_request_id", name="uq_wf_substitution_idem"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    sector_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_sectors.id"))
+    start_minute: Mapped[int] = mapped_column(Integer)
+    end_minute: Mapped[int] = mapped_column(Integer)
+    substitute_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"))
+    from_sector_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("wf_sectors.id", name="fk_wf_substitutions_from_sector_id"), nullable=True
+    )
+    absent_employee_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("wf_employees.id", name="fk_wf_substitutions_absent_employee_id"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(20))  # remanejar | chamar_de_folga
+    extra_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    accepted: Mapped[bool] = mapped_column(Boolean)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    client_request_id: Mapped[str] = mapped_column(String(64))

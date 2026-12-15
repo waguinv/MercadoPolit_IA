@@ -501,3 +501,205 @@ class MyScheduleOut(BaseModel):
 
 class EmployeeUserLink(BaseModel):
     user_id: UUID | None
+
+
+# ---------- etapa 6.4: assiduidade ----------
+
+PunchKind = Literal["entrada", "saida_intervalo", "volta_intervalo", "saida"]
+OccurrenceKind = Literal[
+    "atraso",
+    "saida_antecipada",
+    "falta_em_analise",
+    "falta_justificada",
+    "falta_injustificada",
+    "correcao_ponto",
+    "sem_ocorrencia",
+]
+
+
+class PunchIn(BaseModel):
+    kind: PunchKind
+    client_request_id: RequestId
+    # Coordenadas só para calcular a distância até a loja; não são guardadas.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
+class PunchOut(BaseModel):
+    id: UUID
+    kind: str
+    at: datetime
+    journey_day: date
+    # Minutos desde 00:00 da data da jornada, no fuso da loja (passa de 1439 depois da meia-noite).
+    minute: int
+    location_status: str
+    distance_m: int | None
+
+
+class ExpectedShift(BaseModel):
+    shift_code: str | None
+    sector_name: str | None
+    start_minute: int
+    end_minute: int
+    break_minutes: int
+
+
+class MyPunchDay(BaseModel):
+    linked: bool
+    full_name: str | None = None
+    store_name: str | None = None
+    store_has_location: bool = False
+    clock_radius_m: int | None = None
+    today: date | None = None
+    now_minute: int | None = None
+    journey_day: date | None = None
+    expected: ExpectedShift | None = None
+    day_off: bool = False
+    punches: list[PunchOut] = []
+    allowed: list[str] = []
+
+
+class DayPerson(BaseModel):
+    employee_id: UUID
+    full_name: str
+    sector_id: UUID | None
+    sector_name: str | None
+    shift_code: str | None
+    start_minute: int | None
+    end_minute: int | None
+    status: str  # aguardando | entrada_pendente | trabalhando | em_intervalo | saiu | falta | sem_turno
+    status_text: str
+    late_minutes: int = 0
+    early_minutes: int = 0
+    punches: list[PunchOut] = []
+    occurrences: list["OccurrenceOut"] = []
+    needs_decision: list[str] = []
+
+
+class DayGap(BaseModel):
+    sector_id: UUID
+    sector_name: str
+    start_minute: int
+    end_minute: int
+    required: int
+    present: int
+    when: str  # passado | agora | depois
+
+
+class SubstitutionOut(BaseModel):
+    id: UUID
+    day: date
+    sector_id: UUID
+    sector_name: str
+    start_minute: int
+    end_minute: int
+    substitute_id: UUID
+    substitute_name: str
+    absent_employee_id: UUID | None
+    kind: str
+    extra_minutes: int
+    note: str | None
+    created_at: datetime
+
+
+class DayOut(BaseModel):
+    store_id: UUID
+    store_name: str
+    day: date
+    today: date
+    now_minute: int | None  # None quando o dia não é hoje
+    published: bool
+    schedule_id: UUID | None = None
+    revision: int | None = None
+    tolerance_minutes: int
+    people: list[DayPerson] = []
+    gaps: list[DayGap] = []
+    substitutions: list[SubstitutionOut] = []
+
+
+class OccurrenceIn(BaseModel):
+    employee_id: UUID
+    day: date
+    kind: OccurrenceKind
+    minutes: int | None = Field(default=None, ge=1, le=1440)
+    corrected_kind: PunchKind | None = None
+    corrected_minute: int | None = Field(default=None, ge=0, le=2879)
+    note: str | None = Field(default=None, max_length=500)
+    supersedes_id: UUID | None = None
+    client_request_id: RequestId
+
+    @field_validator("note")
+    @classmethod
+    def _nota(cls, v: str | None) -> str | None:
+        return (v.strip() or None) if v is not None else None
+
+
+class OccurrenceOut(BaseModel):
+    id: UUID
+    employee_id: UUID
+    day: date
+    kind: str
+    label: str
+    minutes: int | None
+    corrected_kind: str | None
+    corrected_minute: int | None
+    note: str | None
+    decided_at: datetime
+    superseded: bool
+    supersedes_id: UUID | None
+
+
+class PendingItem(BaseModel):
+    employee_id: UUID
+    full_name: str
+    day: date
+    reason: str  # sem_entrada | atraso | saida_antecipada
+    text: str
+    minutes: int | None = None
+
+
+class OccurrencesOut(BaseModel):
+    pending: list[PendingItem]
+    decisions: list[OccurrenceOut]
+    names: dict[str, str]
+
+
+class CoverageCandidate(BaseModel):
+    employee_id: UUID
+    full_name: str
+    kind: str  # remanejar | chamar_de_folga
+    ok: bool
+    text: str
+    extra_minutes: int = 0
+    from_sector_id: UUID | None = None
+    from_sector_name: str | None = None
+
+
+class CandidatesOut(BaseModel):
+    day: date
+    sector_id: UUID
+    sector_name: str
+    start_minute: int
+    end_minute: int
+    candidates: list[CoverageCandidate]
+    note: str
+
+
+class SubstitutionIn(BaseModel):
+    day: date
+    sector_id: UUID
+    start_minute: int = Field(ge=0, le=1439)
+    end_minute: int = Field(ge=1, le=1440)
+    substitute_id: UUID
+    absent_employee_id: UUID | None = None
+    accepted: bool
+    note: str | None = Field(default=None, max_length=300)
+    client_request_id: RequestId
+
+    @field_validator("note")
+    @classmethod
+    def _nota(cls, v: str | None) -> str | None:
+        return (v.strip() or None) if v is not None else None
+
+
+DayPerson.model_rebuild()

@@ -19,6 +19,8 @@ const ATALHOS: { to: string; icon: IconName; titulo: string; texto: string; cor:
   { to: "/devolucoes", icon: "devolucao", titulo: "Devolver ao fornecedor", texto: "Troca ou devolução de mercadoria", cor: "devolucao" },
 ];
 
+const ATALHO_PONTO = { to: "/ponto", icon: "ok" as IconName, titulo: "Marcar ponto", texto: "Entrada, intervalo e saída", cor: "escalas" };
+
 const ATALHO_MINHA_ESCALA = { to: "/minha-escala", icon: "escalas" as IconName, titulo: "Minha escala", texto: "Meus turnos e folgas publicados", cor: "escalas" };
 
 const ATALHO_ESCALAS = { to: "/escalas/periodos", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Grade, turnos e regras da CLT", cor: "escalas" };
@@ -141,7 +143,7 @@ export function HomePage() {
       )}
 
       <nav className="atalhos" aria-label="O que fazer">
-        {[...ATALHOS, ...(ligado ? [ATALHO_MINHA_ESCALA] : []), ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : [])].map((a) => (
+        {[...ATALHOS, ...(ligado ? [ATALHO_PONTO, ATALHO_MINHA_ESCALA] : []), ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : [])].map((a) => (
           <Link key={a.to} to={a.to} className={`atalho atalho--${a.cor}`}>
             <span className="atalho__icone"><Icon name={a.icon} size={30} /></span>
             <span className="atalho__titulo">{a.titulo}</span>
