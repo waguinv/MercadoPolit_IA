@@ -10,7 +10,7 @@ export interface Vinculo {
 export interface Pessoa {
   id: string; store_id: string; full_name: string; job_title: string; sector_id: string; sector_name: string;
   skills: { id: string; name: string }[]; payroll_code: string | null; is_active: boolean;
-  current_contract: Vinculo | null; contracts: Vinculo[]; warnings: Problema[];
+  current_contract: Vinculo | null; contracts: Vinculo[]; warnings: Problema[]; user_id?: string | null;
 }
 export interface Turno {
   id: string; store_id: string; code: string; name: string; start_minute: number; end_minute: number;
@@ -100,6 +100,7 @@ export interface Escala {
 export interface Celula {
   employee_id: string; day: string; kind: "turno" | "folga"; shift_code: string | null; sector_id: string | null;
   start_minute: number | null; end_minute: number | null; break_minutes: number | null; break_start_minute: number | null;
+  locked?: boolean;
 }
 export interface Conflito {
   rule: string; severity: string; message: string; employee_id: string | null; day: string | null; sector_id: string | null;
@@ -114,6 +115,12 @@ export interface Grade {
   sectors: Setor[];
   shifts: Turno[];
   cells: Celula[];
+  history_days: Grade["days"];
+  history: Celula[];
+  history_locked_days: string[];
+  revision: number | null;
+  generation: Geracao | null;
+  can_undo: boolean;
   report: {
     issues: Conflito[]; gaps: Lacuna[];
     coverage: { sector_id: string; required_minutes: number; covered_minutes: number; percent: number | null }[];
@@ -143,3 +150,41 @@ export const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** Chave de célula. */
 export const chave = (empId: string, dia: string) => `${empId}|${dia}`;
+
+// ---------- etapa 6.3: geração, publicação, mural e minha escala ----------
+
+export interface Geracao {
+  status: "otima" | "viavel" | "impossivel" | "sem_tempo" | "erro"; message: string; seconds: number;
+  uncovered_minutes: number | null; keep_filled?: boolean; at?: string;
+}
+export interface Revisao {
+  number: number; published_at: string; reason: string | null; alert_decision: string | null; alerts: number; uncovered_minutes: number;
+}
+export interface Revisoes { revisions: Revisao[]; changes: { employee_id: string; day: string; before: string; after: string }[] }
+export interface Mural {
+  store_name: string; starts_on: string; ends_on: string; draft: boolean; revision: number | null; published_at: string | null;
+  days: Grade["days"];
+  sectors: { id: string; name: string; people: { name: string; cells: Record<string, string> }[] }[];
+  legend: { code: string; start_minute: number; end_minute: number; break_minutes: number }[];
+}
+export interface MinhaEscala {
+  linked: boolean; full_name: string | null; store_name: string | null; today: string | null;
+  days: { day: string; weekday: number; kind: "turno" | "folga"; shift_code: string | null; start_minute: number | null;
+    end_minute: number | null; break_minutes: number | null; sector_name: string | null; revision: number }[];
+}
+
+export const ESTADO_ESCALA: Record<string, string> = {
+  rascunho: "Rascunho", publicada: "Publicada", em_correcao: "Em correção",
+};
+
+/** Escala que ainda pode ser alterada na grade. */
+export const escalaEditavel = (status: string) => status === "rascunho" || status === "em_correcao";
+
+/** Resultado do motor em poucas palavras, para o título do aviso. */
+export const RESULTADO_MOTOR: Record<Geracao["status"], string> = {
+  otima: "Melhor escala encontrada",
+  viavel: "Escala válida, sem garantia de ser a melhor",
+  impossivel: "Impossível com estas regras",
+  sem_tempo: "O tempo acabou",
+  erro: "O motor recusou os dados",
+};

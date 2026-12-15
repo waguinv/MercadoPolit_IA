@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { ErrorBox, FilterChips, Loading, Secao, Shell } from "../../components/ui";
 import { api, ApiError, errorMessage } from "../../lib/api";
 import { useUser } from "../../lib/auth";
 import {
-  chave, dataBR, DIA_CURTO, DIA_LONGO, diaMes, duracao, hhmm, hhmmFim, podeEditarEscalas,
-  type Celula, type Conflito, type Grade, type MudancaCelula,
+  chave, dataBR, DIA_CURTO, DIA_LONGO, diaMes, duracao, escalaEditavel, ESTADO_ESCALA, hhmm, hhmmFim,
+  podeEditarEscalas, RESULTADO_MOTOR, type Celula, type Conflito, type Geracao, type Grade, type MudancaCelula,
 } from "../../lib/escalas";
 
 import { AbasEscalas } from "./comum";
@@ -22,6 +22,8 @@ function useGrade(id: string) {
   const fila = useRef<MudancaCelula[]>([]);
   const versao = useRef(0);
   const ativo = useRef(false);
+  // Resultado da última tentativa do motor nesta tela: quando ele não acha escala, a grade não muda e só a mensagem diz o porquê.
+  const [tentativa, setTentativa] = useState<Geracao | null>(null);
 
   const carregar = useCallback(async () => {
     const g = await api<Grade>(`/workforce/schedules/${id}`);
@@ -62,12 +64,33 @@ function useGrade(id: string) {
     void enviar();
   }, [enviar]);
 
-  return { grade, erro, salvando, mudar, recarregar: carregar };
+  /** Ações da escala inteira (gerar, desfazer, corrigir, descartar): mandam a versão e recebem a grade nova. */
+  const acao = useCallback(async (caminho: string, corpo: Record<string, unknown> = {}) => {
+    setSalvando(true);
+    try {
+      const r = await api<Grade | (Geracao & { grid: Grade })>(`/workforce/schedules/${id}/${caminho}`, {
+        method: "POST", body: { version: versao.current, ...corpo },
+      });
+      const g = "grid" in r ? r.grid : r;
+      setTentativa("grid" in r ? { status: r.status, message: r.message, seconds: r.seconds, uncovered_minutes: r.uncovered_minutes } : null);
+      versao.current = g.schedule.version;
+      setGrade(g);
+      setErro(null);
+    } catch (e) {
+      setErro(errorMessage(e));
+      await carregar().catch(() => undefined);
+    } finally {
+      setSalvando(false);
+    }
+  }, [id, carregar]);
+
+  return { grade, erro, salvando, mudar, acao, tentativa, recarregar: carregar };
 }
 
 /** Mostra a mudança na hora, antes da resposta do servidor (o relatório chega com a resposta). */
 function aplicarLocal(g: Grade, lista: MudancaCelula[]): Grade {
-  const cels = new Map(g.cells.map((c) => [chave(c.employee_id, c.day), c]));
+  const inicio = g.schedule.starts_on;
+  const cels = new Map([...g.cells, ...g.history].map((c) => [chave(c.employee_id, c.day), c]));
   for (const m of lista) {
     const k = chave(m.employee_id, m.day);
     if (m.kind === "vazio") { cels.delete(k); continue; }
@@ -78,7 +101,8 @@ function aplicarLocal(g: Grade, lista: MudancaCelula[]): Grade {
       break_minutes: t?.break_minutes ?? null, break_start_minute: t?.break_start_minute ?? null,
     });
   }
-  return { ...g, cells: [...cels.values()] };
+  const todas = [...cels.values()];
+  return { ...g, cells: todas.filter((c) => c.day >= inicio), history: todas.filter((c) => c.day < inicio) };
 }
 
 type Pincel = { tipo: "escolher" } | { tipo: "turno"; shiftId: string } | { tipo: "folga" } | { tipo: "vazio" };
@@ -87,28 +111,47 @@ type Pincel = { tipo: "escolher" } | { tipo: "turno"; shiftId: string } | { tipo
 export function GradePage() {
   const { scheduleId } = useParams();
   const user = useUser();
-  const { grade, erro, salvando, mudar, recarregar } = useGrade(scheduleId!);
+  const { grade, erro, salvando, mudar, acao, tentativa, recarregar } = useGrade(scheduleId!);
   const [pincel, setPincel] = useState<Pincel>({ tipo: "escolher" });
   const [setorFiltro, setSetorFiltro] = useState("");
+  const [historico, setHistorico] = useState(false);
   const [aberta, setAberta] = useState<{ emp: string; dia: string } | null>(null);
-  const editar = podeEditarEscalas(user) && grade?.schedule.status === "rascunho";
+  const editar = podeEditarEscalas(user) && !!grade && escalaEditavel(grade.schedule.status);
+  const faltaHistorico = !!grade?.report.issues.some((i) => i.rule === "historico_incompleto");
 
   const titulo = grade ? `${dataBR(grade.schedule.starts_on)} a ${dataBR(grade.schedule.ends_on)}` : "Escala";
   return (
-    <Shell title={titulo} subtitle={grade ? `Rascunho · versão ${grade.schedule.version}${salvando ? " · salvando…" : ""}` : undefined}
+    <Shell title={titulo}
+      subtitle={grade ? `${ESTADO_ESCALA[grade.schedule.status] ?? grade.schedule.status} · versão ${grade.schedule.version}${salvando ? " · salvando…" : ""}` : undefined}
       back="/escalas/periodos" icon="escalas">
       <AbasEscalas atual="escalas" />
       {erro && <ErrorBox message={erro} retry={recarregar} />}
       {!grade ? (!erro && <Loading />) : (
         <>
+          <Estado grade={grade} podeEditar={podeEditarEscalas(user)} ocupado={salvando} acao={acao} />
           <Resumo grade={grade} />
+          {editar && <Gerador grade={grade} tentativa={tentativa} ocupado={salvando} acao={acao} />}
+          {faltaHistorico && !historico && (
+            <p className="notice warn">
+              Falta o histórico de antes de {dataBR(grade.schedule.starts_on)} (folgas e domingos trabalhados). Sem ele dá para
+              simular, mas não publicar.{" "}
+              <button type="button" className="link" onClick={() => setHistorico(true)}>Preencher o histórico</button>
+            </p>
+          )}
           {editar && <Paleta grade={grade} pincel={pincel} mudarPincel={setPincel} />}
+          {grade.history_days.length > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={historico} onChange={(e) => setHistorico(e.target.checked)} />
+              Mostrar os {grade.history_days.length} dias antes do período (histórico)
+            </label>
+          )}
           {grade.sectors.length > 1 && (
             <FilterChips value={setorFiltro} onChange={setSetorFiltro}
               options={[{ value: "", label: "Todos os setores" }, ...grade.sectors.map((s) => ({ value: s.id, label: s.name }))]} />
           )}
-          <Tabela grade={grade} setor={setorFiltro} aoTocar={(emp, dia) => {
+          <Tabela grade={grade} setor={setorFiltro} historico={historico} aoTocar={(emp, dia) => {
             if (!editar || pincel.tipo === "escolher") { setAberta({ emp, dia }); return; }
+            if (grade.history.some((c) => c.locked && c.employee_id === emp && c.day === dia)) { setAberta({ emp, dia }); return; }
             const pessoa = grade.people.find((p) => p.id === emp)!;
             if (pincel.tipo === "turno") mudar([{ employee_id: emp, day: dia, kind: "turno", shift_id: pincel.shiftId, sector_id: pessoa.sector_id }]);
             else mudar([{ employee_id: emp, day: dia, kind: pincel.tipo }]);
@@ -121,6 +164,94 @@ export function GradePage() {
         </>
       )}
     </Shell>
+  );
+}
+
+type Acao = (caminho: string, corpo?: Record<string, unknown>) => Promise<void>;
+
+/** Faixa com o estado da escala e o próximo passo (publicar, corrigir, descartar a correção). */
+function Estado({ grade, podeEditar, ocupado, acao }: { grade: Grade; podeEditar: boolean; ocupado: boolean; acao: Acao }) {
+  const st = grade.schedule.status;
+  const base = `/escalas/periodos/${grade.schedule.id}`;
+  return (
+    <section className={`card stack-tight estado-escala estado-escala--${st}`} aria-live="polite">
+      <strong>
+        {st === "rascunho" && "Rascunho: ainda não vale para a equipe."}
+        {st === "publicada" && `Publicada · revisão ${grade.revision}. É a escala que vale.`}
+        {st === "em_correcao" && `Em correção: a revisão ${grade.revision} continua valendo até você publicar a nova.`}
+      </strong>
+      <div className="acoes">
+        {podeEditar && st !== "publicada" && (
+          <Link className="botao primary pequeno" to={`${base}/publicar`}>{st === "rascunho" ? "Conferir e publicar" : "Conferir e publicar a correção"}</Link>
+        )}
+        {podeEditar && st === "publicada" && (
+          <button className="pequeno" disabled={ocupado} onClick={() => void acao("reopen")}>Corrigir (nova revisão)</button>
+        )}
+        {podeEditar && st === "em_correcao" && (
+          <button className="pequeno danger-text" disabled={ocupado} onClick={() => {
+            if (window.confirm(`Descartar a correção e voltar à revisão ${grade.revision}?`)) void acao("discard");
+          }}>Descartar correção</button>
+        )}
+        <Link className="botao pequeno" to={`${base}/mural`}>Mural para imprimir</Link>
+        {st === "publicada" && <Link className="botao pequeno" to={`${base}/publicar`}>Revisões</Link>}
+      </div>
+    </section>
+  );
+}
+
+/** Geração automática pelo motor (OR-Tools): nunca afrouxa regra obrigatória; a grade continua editável depois. */
+function Gerador({ grade, tentativa, ocupado, acao }: {
+  grade: Grade; tentativa: Geracao | null; ocupado: boolean; acao: Acao;
+}) {
+  const [manter, setManter] = useState(true);
+  const [tempo, setTempo] = useState(20);
+  const g = tentativa ?? grade.generation;
+  const preenchidas = grade.cells.length;
+  return (
+    <Secao marca="escalas" titulo="Gerar escala automaticamente" aberta={preenchidas === 0}
+      resumo={g ? `${RESULTADO_MOTOR[g.status]} ${g.seconds < 1 ? "em menos de 1 s" : `em ${Math.round(g.seconds)} s`}` : "Monta a escala respeitando as regras"}>
+      <p className="muted small">
+        O motor monta a escala respeitando as regras obrigatórias (descanso, dias seguidos, 5x2/6x1, domingos, feriados e datas
+        com saída antecipada). Depois tenta, nesta ordem: cobrir o mínimo de cada setor, cumprir os dias do regime, evitar horas
+        além da carga, manter o mesmo turno nos dias seguidos e equilibrar os domingos. Faltas e histórico de comportamento nunca
+        são usados.
+      </p>
+      {preenchidas > 0 && (
+        <label className="check">
+          <input type="checkbox" checked={manter} onChange={(e) => setManter(e.target.checked)} />
+          Manter as {preenchidas} células já preenchidas e completar o resto
+        </label>
+      )}
+      <label>
+        Tempo máximo para o motor
+        <select value={tempo} onChange={(e) => setTempo(Number(e.target.value))}>
+          <option value={10}>10 segundos</option>
+          <option value={20}>20 segundos</option>
+          <option value={40}>40 segundos</option>
+          <option value={60}>1 minuto</option>
+        </select>
+      </label>
+      {g && <ResultadoMotor g={g} />}
+      <div className="acoes">
+        <button className="primary" disabled={ocupado} onClick={() => {
+          if (preenchidas > 0 && !manter && !window.confirm("Refazer a escala inteira? As células preenchidas serão trocadas (dá para desfazer depois).")) return;
+          void acao("generate", { keep_filled: preenchidas > 0 ? manter : true, time_limit_s: tempo });
+        }}>{ocupado ? "Gerando…" : "Gerar escala"}</button>
+        {grade.can_undo && <button disabled={ocupado} onClick={() => void acao("undo")}>Desfazer geração</button>}
+      </div>
+    </Secao>
+  );
+}
+
+function ResultadoMotor({ g }: { g: Geracao }) {
+  const bom = g.status === "otima" || g.status === "viavel";
+  return (
+    <div className={bom ? "notice" : "notice warn"} role="status">
+      <strong>{RESULTADO_MOTOR[g.status]}.</strong> {g.message}
+      {bom && g.uncovered_minutes !== null && (
+        <> {g.uncovered_minutes === 0 ? "Cobertura mínima atendida em todas as faixas." : `Faltou gente para a cobertura mínima: ${duracao(g.uncovered_minutes)} somando todas as faixas (veja Cobertura por faixa).`}</>
+      )}
+    </div>
   );
 }
 
@@ -169,14 +300,20 @@ function Paleta({ grade, pincel, mudarPincel }: { grade: Grade; pincel: Pincel; 
       </div>
       <span className="small muted">
         {grade.shifts.filter((t) => t.is_active).map((t) => `${t.code} = ${hhmm(t.start_minute)}–${hhmm(t.end_minute)}`).join(" · ")}
-        {" · F = folga · · = sem definição"}
+        {" · FG = folga · · = sem definição"}
       </span>
     </section>
   );
 }
 
-function Tabela({ grade, setor, aoTocar }: { grade: Grade; setor: string; aoTocar: (emp: string, dia: string) => void }) {
-  const cels = useMemo(() => new Map(grade.cells.map((c) => [chave(c.employee_id, c.day), c])), [grade.cells]);
+function Tabela({ grade, setor, historico, aoTocar }: {
+  grade: Grade; setor: string; historico: boolean; aoTocar: (emp: string, dia: string) => void;
+}) {
+  const cels = useMemo(
+    () => new Map([...grade.cells, ...grade.history].map((c) => [chave(c.employee_id, c.day), c])),
+    [grade.cells, grade.history],
+  );
+  const dias = historico ? [...grade.history_days.map((d) => ({ ...d, hist: true })), ...grade.days] : grade.days;
   const marcas = useMemo(() => {
     const m = new Map<string, "obrigatoria" | "alerta">();
     for (const i of grade.report.issues) {
@@ -200,8 +337,8 @@ function Tabela({ grade, setor, aoTocar }: { grade: Grade; setor: string; aoToca
         <thead>
           <tr>
             <th className="grade__pessoa">Pessoa</th>
-            {grade.days.map((d) => (
-              <th key={d.day} className={d.weekday === 6 ? "grade__dom" : d.holiday ? "grade__feriado" : undefined}
+            {dias.map((d) => (
+              <th key={d.day} className={"hist" in d ? "grade__hist" : d.weekday === 6 ? "grade__dom" : d.holiday ? "grade__feriado" : undefined}
                 title={d.holiday ? `Feriado: ${d.holiday}` : d.latest_end_minute ? `Saída até ${hhmmFim(d.latest_end_minute)}` : DIA_LONGO[d.weekday]}>
                 <span>{DIA_CURTO[d.weekday]}</span>
                 <strong>{d.day.slice(8, 10)}</strong>
@@ -221,16 +358,16 @@ function Tabela({ grade, setor, aoTocar }: { grade: Grade; setor: string; aoToca
                   <span className="break">{p.full_name}</span>
                   <small>{nomeSetor(p.sector_id)}{p.regime ? ` · ${p.regime}` : ""}</small>
                 </th>
-                {grade.days.map((d) => {
+                {dias.map((d) => {
                   const c = cels.get(chave(p.id, d.day));
                   const m = marcas.get(chave(p.id, d.day));
                   const outroSetor = c?.kind === "turno" && c.sector_id !== p.sector_id;
                   return (
-                    <td key={d.day} className={d.weekday === 6 ? "grade__dom" : undefined}>
+                    <td key={d.day} className={"hist" in d ? "grade__hist" : d.weekday === 6 ? "grade__dom" : undefined}>
                       <button type="button" className={`celula ${c ? `celula--${c.kind}` : "celula--vazia"}${m ? ` celula--${m}` : ""}`}
-                        aria-label={`${p.full_name}, ${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${textoCelula(c, nomeSetor)}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
+                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${textoCelula(c, nomeSetor)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
                         onClick={() => aoTocar(p.id, d.day)}>
-                        {c ? (c.kind === "folga" ? "F" : c.shift_code) : "·"}
+                        {c ? (c.kind === "folga" ? "FG" : c.shift_code) : "·"}
                         {outroSetor && <small>{nomeSetor(c.sector_id).slice(0, 3)}</small>}
                       </button>
                     </td>
@@ -245,7 +382,8 @@ function Tabela({ grade, setor, aoTocar }: { grade: Grade; setor: string; aoToca
           {setores.filter((s) => temCobertura(s.id)).map((s) => (
             <tr key={s.id} className="grade__cobertura">
               <th scope="row" className="grade__pessoa"><span>Falta em {s.name}</span><small>minutos sem o mínimo</small></th>
-              {grade.days.map((d) => {
+              {dias.map((d) => {
+                if ("hist" in d) return <td key={d.day} className="grade__hist" />;
                 const f = faltaPorDia(s.id, d.day);
                 return <td key={d.day} className={f ? "falta" : "ok"}>{f ? duracao(f) : "ok"}</td>;
               })}
@@ -268,8 +406,10 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
   grade: Grade; emp: string; dia: string; editar: boolean; aoFechar: () => void; aoMudar: (m: MudancaCelula) => void;
 }) {
   const pessoa = grade.people.find((p) => p.id === emp)!;
-  const d = grade.days.find((x) => x.day === dia)!;
-  const c = grade.cells.find((x) => x.employee_id === emp && x.day === dia);
+  const d = [...grade.history_days, ...grade.days].find((x) => x.day === dia)!;
+  const c = [...grade.history, ...grade.cells].find((x) => x.employee_id === emp && x.day === dia);
+  const doHistorico = dia < grade.schedule.starts_on;
+  const podeMudar = editar && !c?.locked;
   const opcoesSetor = [pessoa.sector_id, ...pessoa.skill_sector_ids];
   const [setor, setSetor] = useState(c?.sector_id ?? pessoa.sector_id);
   const conflitos = grade.report.issues.filter((i) => i.employee_id === emp && i.day === dia);
@@ -284,8 +424,15 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
       </div>
       <span>{DIA_LONGO[d.weekday]}, {dataBR(dia)}{d.holiday ? ` · feriado: ${d.holiday}` : ""}{d.latest_end_minute !== null ? ` · saída até ${hhmmFim(d.latest_end_minute)}` : ""}</span>
       <span className="muted">Agora: {textoCelula(c, nomeSetor)}</span>
+      {doHistorico && (
+        <span className="small muted">
+          {c?.locked
+            ? "Dia de histórico que vem de uma escala publicada: para mudar, corrija aquela escala."
+            : "Dia de histórico (antes do período): informe o que a pessoa fez, para o sistema contar dias seguidos, descanso e domingos."}
+        </span>
+      )}
       <ListaConflitos lista={conflitos} grade={grade} />
-      {editar && (
+      {podeMudar && (
         <>
           {opcoesSetor.length > 1 && (
             <label>
@@ -296,7 +443,7 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
             </label>
           )}
           <div className="acoes">
-            {grade.shifts.filter((t) => t.is_active).map((t) => (
+            {grade.shifts.filter((t) => t.is_active || doHistorico).map((t) => (
               <button key={t.id} className="pequeno" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "turno", shift_id: t.id, sector_id: setor })}>
                 {t.code} · {hhmm(t.start_minute)}–{hhmm(t.end_minute)}
               </button>
@@ -357,7 +504,7 @@ function Relatorio({ grade }: { grade: Grade }) {
         <p className="muted small">Conta só quem está no setor, habilitado e fora do intervalo. Sem horário de intervalo no turno, ele é contado no meio do turno.</p>
       </Secao>
       {r.notes.map((n) => <p key={n} className="muted small">{n}</p>)}
-      <p className="muted small">É um rascunho de controle interno: publicar a escala e gerá-la automaticamente chegam na próxima etapa.</p>
+      <p className="muted small">Controle interno de apoio: o sistema aponta conflitos com as regras cadastradas, mas não garante conformidade com a lei.</p>
     </>
   );
 }

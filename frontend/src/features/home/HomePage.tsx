@@ -19,6 +19,8 @@ const ATALHOS: { to: string; icon: IconName; titulo: string; texto: string; cor:
   { to: "/devolucoes", icon: "devolucao", titulo: "Devolver ao fornecedor", texto: "Troca ou devolução de mercadoria", cor: "devolucao" },
 ];
 
+const ATALHO_MINHA_ESCALA = { to: "/minha-escala", icon: "escalas" as IconName, titulo: "Minha escala", texto: "Meus turnos e folgas publicados", cor: "escalas" };
+
 const ATALHO_ESCALAS = { to: "/escalas/periodos", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Grade, turnos e regras da CLT", cor: "escalas" };
 
 interface Pendencia {
@@ -104,6 +106,13 @@ export function HomePage() {
   const { logout } = useAuth();
   const pendencias = usePendencias(user);
   const primeiroNome = user.full_name.split(" ")[0] ?? user.full_name;
+  // Atalho "Minha escala" só para quem está ligado a uma pessoa da equipe; sem rede, a tela segue sem ele.
+  const [ligado, setLigado] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    api<{ linked: boolean }>("/workforce/me/schedule").then((m) => { if (vivo) setLigado(m.linked); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, []);
 
   return (
     <Shell title={`${saudacao(new Date())}, ${primeiroNome}!`} subtitle="O que você quer fazer agora?">
@@ -132,7 +141,7 @@ export function HomePage() {
       )}
 
       <nav className="atalhos" aria-label="O que fazer">
-        {[...ATALHOS, ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : [])].map((a) => (
+        {[...ATALHOS, ...(ligado ? [ATALHO_MINHA_ESCALA] : []), ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : [])].map((a) => (
           <Link key={a.to} to={a.to} className={`atalho atalho--${a.cor}`}>
             <span className="atalho__icone"><Icon name={a.icon} size={30} /></span>
             <span className="atalho__titulo">{a.titulo}</span>

@@ -31,9 +31,11 @@ from app.models.workforce import (
     WfDemand,
     WfEmployee,
     WfEmployeeSkill,
+    WfHistoryDay,
     WfHoliday,
     WfRule,
     WfSchedule,
+    WfScheduleRevision,
     WfSector,
     WfShiftTemplate,
 )
@@ -45,6 +47,8 @@ __all__ = [
     "InventoryErpCheck", "InventoryItem", "InventoryRecount", "InventorySession", "ItemStatus",
     "LoginThrottle", "LossReason", "Organization", "ProductReference", "Receiving", "ReceivingItem",
     "RefreshToken", "Role", "SessionStatus", "StockLocation", "StockLoss", "Store", "UnitReference", "User",
-    "WfAssignment", "WfContract", "WfDayLimit", "WfDemand", "WfEmployee", "WfEmployeeSkill", "WfHoliday",
-    "WfRule", "WfSchedule", "WfSector", "WfShiftTemplate",
+    "WfAssignment", "WfContract", "WfDayLimit", "WfDemand",
+    "WfEmployee", "WfEmployeeSkill", "WfHistoryDay", "WfHoliday",
+    "WfRule", "WfSchedule",
+    "WfScheduleRevision", "WfSector", "WfShiftTemplate",
 ]

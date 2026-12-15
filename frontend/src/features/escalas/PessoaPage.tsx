@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 
 import { Avatar, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -25,6 +25,7 @@ export function PessoaPage() {
             <Problemas lista={avisos} />
             <Dados pessoa={p} aoSalvar={pessoa.reload} />
             <Vinculos pessoa={p} aoSalvar={async (w) => { setAvisos(w); await pessoa.reload(); }} />
+            <AcessoApp pessoa={p} aoSalvar={pessoa.reload} />
           </>
         )}
       </Loaded>
@@ -173,6 +174,42 @@ function Vinculos({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: (avisos: Pro
           </div>
         </form>
       )}
+    </Secao>
+  );
+}
+
+/** Liga o usuário do app à pessoa: ela passa a ver a própria escala publicada em "Minha escala". Só o administrador. */
+function AcessoApp({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promise<void> }) {
+  const user = useUser();
+  const admin = user.role === "admin";
+  const usuarios = useLoad(
+    () => (admin ? api<{ id: string; full_name: string; email: string }[]>("/users") : Promise.resolve([])),
+    [admin],
+  );
+  const acao = useAcao();
+  const [escolhido, setEscolhido] = useState(pessoa.user_id ?? "");
+  if (!admin) return null;
+  const ligado = usuarios.data?.find((u) => u.id === pessoa.user_id);
+  return (
+    <Secao marca="usuarios" titulo="Acesso ao app" resumo={ligado ? `Ligada a ${ligado.email}` : "Sem usuário ligado"}>
+      <p className="muted small">
+        Com um usuário ligado, a pessoa vê só a própria escala publicada em "Minha escala". Crie o usuário em Configuração, se ainda não existir.
+      </p>
+      <label>
+        Usuário do app
+        <select value={escolhido} onChange={(e) => setEscolhido(e.target.value)}>
+          <option value="">Nenhum</option>
+          {usuarios.data?.map((u) => <option key={u.id} value={u.id}>{u.full_name} ({u.email})</option>)}
+        </select>
+      </label>
+      {acao.erro && <ErrorBox message={acao.erro} />}
+      <div className="row">
+        <Link className="botao pequeno" to="/configuracao">Ir para Configuração</Link>
+        <button className="primary grow" disabled={acao.ocupado || escolhido === (pessoa.user_id ?? "")} onClick={() => void acao.rodar(async () => {
+          await api(`/workforce/employees/${pessoa.id}/user`, { method: "PUT", body: { user_id: escolhido || null } });
+          await aoSalvar();
+        })}>Salvar acesso</button>
+      </div>
     </Secao>
   );
 }

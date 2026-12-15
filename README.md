@@ -112,7 +112,12 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Escalas por período em `/escalas/periodos`: grade com pessoas e dias, preenchida no celular por toque (pincel de turno, folga ou limpar).
 - O validador confere na hora descanso de 11h, dias seguidos, dias do 5x2/6x1, carga semanal, domingos, feriados, saída antecipada em
   datas e a cobertura mínima de cada setor por faixa de horário. Regra obrigatória bloqueia; cobertura e carga só alertam.
-- Nesta etapa a escala fica como rascunho; publicar e gerar automaticamente vêm na 6.3.
+
+## O que existe na Etapa 6.3 (Escalas: geração e publicação)
+- "Gerar escala" na grade: o motor (OR-Tools) monta a escala respeitando as regras obrigatórias e tenta cobrir o mínimo de cada setor;
+  dá para manter o que já foi preenchido e desfazer a geração. Os 14 dias antes do período (histórico) entram na conta.
+- Publicar é tudo ou nada, com decisão registrada sobre alertas; a escala publicada não muda: correção gera nova revisão com motivo.
+- Mural A4 para imprimir e "Minha escala" no celular para quem tem usuário ligado à sua ficha na equipe.
 
 ## Suporte: códigos de tela
 - Cada tela tem um código fixo no padrão de suporte SysOrdem (`MPI-INV-02`), definido em `frontend/src/lib/telas.ts`.

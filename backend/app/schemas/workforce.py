@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -112,6 +112,7 @@ class EmployeeOut(BaseModel):
     payroll_code: str | None
     is_active: bool
     current_contract: ContractOut | None
+    user_id: UUID | None = None
     contracts: list[ContractOut] = []
     warnings: list[Problem] = []
 
@@ -318,6 +319,7 @@ class CellOut(BaseModel):
     end_minute: int | None
     break_minutes: int | None
     break_start_minute: int | None
+    locked: bool = False  # dia do histórico que vem de escala publicada
 
 
 class GridDay(BaseModel):
@@ -385,8 +387,117 @@ class ReportOut(BaseModel):
 class GridOut(BaseModel):
     schedule: ScheduleOut
     days: list[GridDay]
+    history_days: list[GridDay] = []
     people: list[GridPerson]
     sectors: list[SectorOut]
     shifts: list[ShiftOut]
     cells: list[CellOut]
+    history: list[CellOut] = []
+    history_locked_days: list[date] = []
     report: ReportOut
+    revision: int | None = None  # última revisão publicada
+    generation: dict[str, Any] | None = None  # resultado da última geração automática
+    can_undo: bool = False
+
+
+# ---------- etapa 6.3: geração, publicação, mural e minha escala ----------
+
+
+class VersionIn(BaseModel):
+    version: int
+
+
+class GenerateIn(BaseModel):
+    version: int
+    keep_filled: bool = True
+    time_limit_s: Annotated[int, Field(ge=5, le=60)] = 20
+
+
+class GenerateOut(BaseModel):
+    status: str
+    message: str
+    seconds: float
+    uncovered_minutes: int | None
+    grid: GridOut
+
+
+class PublishIn(BaseModel):
+    version: int
+    reason: Annotated[str, Field(min_length=5, max_length=500)] | None = None
+    alert_decision: Annotated[str, Field(min_length=5, max_length=500)] | None = None
+
+
+class RevisionOut(BaseModel):
+    model_config = {"from_attributes": True}
+    number: int
+    published_at: datetime
+    reason: str | None
+    alert_decision: str | None
+    alerts: int
+    uncovered_minutes: int
+
+
+class ChangeOut(BaseModel):
+    employee_id: UUID
+    day: date
+    before: str
+    after: str
+
+
+class RevisionsOut(BaseModel):
+    revisions: list[RevisionOut]
+    changes: list[ChangeOut]  # rascunho atual × última revisão publicada
+
+
+class MuralPerson(BaseModel):
+    name: str
+    cells: dict[str, str]  # data ISO -> rótulo (código do turno, "FG" folga, "" sem definição)
+
+
+class MuralSector(BaseModel):
+    id: UUID
+    name: str
+    people: list[MuralPerson]
+
+
+class MuralShift(BaseModel):
+    code: str
+    start_minute: int
+    end_minute: int
+    break_minutes: int
+
+
+class MuralOut(BaseModel):
+    store_name: str
+    starts_on: date
+    ends_on: date
+    draft: bool
+    revision: int | None
+    published_at: datetime | None
+    days: list[GridDay]
+    sectors: list[MuralSector]
+    legend: list[MuralShift]
+
+
+class MyDay(BaseModel):
+    day: date
+    weekday: int
+    kind: str
+    shift_code: str | None
+    start_minute: int | None
+    end_minute: int | None
+    break_minutes: int | None
+    sector_name: str | None
+    revision: int
+
+
+class MyScheduleOut(BaseModel):
+    linked: bool
+    full_name: str | None = None
+    store_name: str | None = None
+    today: date | None = None
+    days: list[MyDay] = []
+
+
+class EmployeeUserLink(BaseModel):
+    user_id: UUID | None

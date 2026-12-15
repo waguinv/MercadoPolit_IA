@@ -224,7 +224,7 @@ def test_grade_mostra_pessoas_dias_e_relatorio(client, esc):
     g = client.get(f"/api/v1/workforce/schedules/{esc['esc']['id']}", headers=esc["h"]).json()
     assert len(g["days"]) == 7 and [s["code"] for s in g["shifts"]] == ["A", "F"]
     assert len(g["people"]) == 3  # a terceira começa no dia 20, dentro do período
-    assert g["report"]["blocking"] == 3  # cada pessoa com dias sem definição
+    assert g["report"]["blocking"] == 5  # 3 pessoas com dias sem definição + 2 sem o histórico de antes
 
 
 def test_editar_celulas_valida_e_devolve_conflitos(client, esc):
@@ -340,4 +340,4 @@ def test_isolamento_e_permissoes_da_grade(client, esc, world):
 def test_auditoria_da_grade_sem_dado_pessoal(client, esc, db):
     _put(client, esc, [{"employee_id": esc["p"][0], "day": "2026-12-16", "kind": "folga"}])
     ev = db.scalars(select(AuditEvent).where(AuditEvent.action == "wf.schedule.cells_updated")).one()
-    assert ev.details == {"cells": 1, "version": 2} and "Pessoa" not in str(ev.details)
+    assert ev.details == {"cells": 1, "history_days": 0, "version": 2} and "Pessoa" not in str(ev.details)

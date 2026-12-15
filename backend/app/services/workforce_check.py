@@ -1,7 +1,8 @@
-"""Validador da escala (etapa 6.2): única fonte de verdade sobre as regras de uma escala inteira.
+"""Validador da escala (etapas 6.2 e 6.3): única fonte de verdade sobre as regras de uma escala inteira.
 
-Funções puras, sem banco nem tela: o mesmo código serve à grade manual, ao motor de geração (6.3)
-e à publicação.
+Funções puras, sem banco nem tela: o mesmo código serve à grade manual, ao motor de geração
+e à publicação. O histórico de antes do período (dias trabalhados, folgas e domingos) entra nas contas
+de dias seguidos, descanso entre jornadas e domingos; sem ele, a escala pode ser simulada mas não publicada.
 Tempo numa linha única em minutos desde 00:00 do primeiro dia do período; intervalos com início incluído e fim
 excluído; o turno que passa da meia-noite pertence ao dia em que começou.
 
@@ -161,6 +162,17 @@ def periodo(days_from: date, days_to: date) -> list[date]:
     return [days_from + timedelta(days=i) for i in range((days_to - days_from).days + 1)]
 
 
+def history_window(rules: dict[str, Any]) -> int:
+    """Dias antes do período que precisam ser conhecidos (dias seguidos, descanso e domingos)."""
+    dias = max(1, int(rules["dias_seguidos_max"]))
+    if rules["domingo_folga_quinzenal"]:
+        dias = max(dias, 7)
+    n = int(rules["domingo_folga_a_cada_semanas"])
+    if n > 1:
+        dias = max(dias, 7 * (n - 1))
+    return dias
+
+
 # ---------- célula ----------
 
 
@@ -222,28 +234,52 @@ def validate(
     holidays: dict[date, str],
     day_limits: dict[date, tuple[int, str]],
     rules_on: Callable[[date], dict[str, Any]],
+    history: list[Cell] | None = None,
 ) -> Report:
+    """Confere o período. `history` traz turnos e folgas de antes do início; `None` = histórico não carregado
+    (conta a partir do primeiro dia e só avisa); lista = conferir e exigir os dias que faltarem."""
     days = periodo(starts_on, ends_on)
-    index = {d: i for i, d in enumerate(days)}
+    janela = history_window(rules_on(starts_on))
+    hist_days = periodo(starts_on - timedelta(days=janela), starts_on - timedelta(days=1))
+    index = {d: i - janela for i, d in enumerate(hist_days + days)}
     report = Report()
     by_person: dict[UUID, dict[date, Cell]] = defaultdict(dict)
     for c in cells:
-        if c.day in index:
+        if starts_on <= c.day <= ends_on:
             by_person[c.employee_id][c.day] = c
+    hist_by_person: dict[UUID, dict[date, Cell]] = defaultdict(dict)
+    for c in history or []:
+        if c.day in index and c.day < starts_on:
+            hist_by_person[c.employee_id][c.day] = c
     people_by_id = {p.id: p for p in people}
 
     for person in people:
         grid = by_person.get(person.id, {})
+        hist = hist_by_person.get(person.id, {})
+        if history is not None:
+            _missing_history(report, person, hist, hist_days, starts_on)
         report.summaries.append(
-            _person(report, person, grid, days, index, week_start, holidays, day_limits, rules_on)
+            _person(
+                report,
+                person,
+                {**hist, **grid},
+                days,
+                hist_days + days,
+                index,
+                week_start,
+                holidays,
+                day_limits,
+                rules_on,
+            )
         )
 
-    _coverage(report, days, index, by_person, people_by_id, demands)
+    _coverage(report, days, {d: index[d] for d in days}, by_person, people_by_id, demands)
 
-    report.notes.append(
-        "Dias seguidos, descanso entre jornadas e domingos são contados a partir do primeiro dia do período: "
-        "o histórico anterior entra junto com a geração automática (etapa 6.3)."
-    )
+    if history is None:
+        report.notes.append(
+            "Histórico de antes do período não carregado: dias seguidos, descanso e domingos contam a partir "
+            "do primeiro dia."
+        )
     if starts_on.weekday() != week_start or (ends_on.weekday() + 1) % 7 != week_start:
         report.notes.append(
             f"As semanas da escala começam na {DIAS[week_start]}; semanas incompletas nas pontas do período "
@@ -253,11 +289,31 @@ def validate(
     return report
 
 
+def _missing_history(
+    report: Report, person: Person, hist: dict[date, Cell], hist_days: list[date], starts_on: date
+) -> None:
+    faltam = [d for d in hist_days if d not in hist and person.contract_on(d) is not None]
+    if faltam:
+        report.issues.append(
+            Issue(
+                "historico_incompleto",
+                OBRIGATORIA,
+                f"Faltam {len(faltam)} dia(s) do histórico antes de {dm(starts_on)} ("
+                + ", ".join(dm(d) for d in faltam[:4])
+                + ("…" if len(faltam) > 4 else "")
+                + "): sem eles não dá para conferir dias seguidos, descanso e domingos.",
+                person.id,
+                faltam[0],
+            )
+        )
+
+
 def _person(
     report: Report,
     person: Person,
     grid: dict[date, Cell],
     days: list[date],
+    ext_days: list[date],
     index: dict[date, int],
     week_start: int,
     holidays: dict[date, str],
@@ -299,29 +355,30 @@ def _person(
             empty[0],
         )
 
-    worked = [grid[d] for d in days if d in grid and grid[d].kind == "turno"]
+    inicio = days[0]
+    worked = [grid[d] for d in ext_days if d in grid and grid[d].kind == "turno"]
 
     # Descanso entre jornadas (CLT art. 66): do fim de um turno ao início do seguinte, pela linha do tempo.
     for prev, nxt in zip(worked, worked[1:], strict=False):
         fim = index[prev.day] * 1440 + prev.start + prev.span  # type: ignore[operator]
-        inicio = index[nxt.day] * 1440 + nxt.start  # type: ignore[operator]
+        comeco = index[nxt.day] * 1440 + nxt.start  # type: ignore[operator]
         minimo = rules_on(nxt.day)["descanso_entre_jornadas_min"]
-        if inicio - fim < minimo:
+        if nxt.day >= days[0] and comeco - fim < minimo:
             add(
                 "descanso_entre_jornadas_min",
                 OBRIGATORIA,
-                f"{dm(nxt.day)}: descanso de {wr.hhmm(max(inicio - fim, 0))} desde a saída de {dm(prev.day)} "
+                f"{dm(nxt.day)}: descanso de {wr.hhmm(max(comeco - fim, 0))} desde a saída de {dm(prev.day)} "
                 f"às {hm(prev.start + prev.span)}; o mínimo é {wr.hhmm(minimo)}.",  # type: ignore[operator]
                 nxt.day,
             )
 
     # Dias seguidos sem folga (CLT art. 67).
     seguidos = 0
-    for d in days:
+    for d in ext_days:
         cell = grid.get(d)
         seguidos = seguidos + 1 if cell is not None and cell.kind == "turno" else 0
         maximo = rules_on(d)["dias_seguidos_max"]
-        if seguidos == maximo + 1:
+        if d >= inicio and (seguidos == maximo + 1 or (d == inicio and seguidos > maximo)):
             add(
                 "dias_seguidos_max",
                 OBRIGATORIA,
@@ -365,9 +422,9 @@ def _person(
             )
 
     # Domingos: revezamento quinzenal (CLT art. 386) e 1 folga a cada N semanas (Lei 10.101/2000).
-    domingos = [(d, grid[d].kind == "turno") for d in days if d.weekday() == 6 and d in grid]
+    domingos = [(d, grid[d].kind == "turno") for d in ext_days if d.weekday() == 6 and d in grid]
     for (d1, t1), (d2, t2) in zip(domingos, domingos[1:], strict=False):
-        if t1 and t2 and (d2 - d1).days == 7 and rules_on(d2)["domingo_folga_quinzenal"]:
+        if d2 >= inicio and t1 and t2 and (d2 - d1).days == 7 and rules_on(d2)["domingo_folga_quinzenal"]:
             add(
                 "domingo_folga_quinzenal",
                 OBRIGATORIA,
@@ -379,6 +436,7 @@ def _person(
         janela = domingos[i : i + n]
         if (
             len(janela) == n
+            and janela[-1][0] >= inicio
             and (janela[-1][0] - janela[0][0]).days == 7 * (n - 1)
             and all(t for _, t in janela)
         ):

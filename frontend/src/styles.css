@@ -403,3 +403,40 @@ button.pequeno.danger-text { border-color: color-mix(in srgb, var(--negativo) 40
 .grade__cobertura td.falta { color: var(--alerta); background: var(--alerta-bg); font-weight: var(--fw-bold); }
 .grade__cobertura td.ok { color: var(--ok); }
 .grade-detalhe { border: 2px solid var(--so-verde); }
+
+/* ---------- etapa 6.3: link com cara de botão, histórico na grade, estado da escala, mural */
+a.botao {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 var(--sp-4);
+  border-radius: var(--r-btn); border: 2px solid var(--borda); background: var(--card); color: var(--so-institucional);
+  font-weight: var(--fw-bold); text-decoration: none;
+}
+a.botao.primary { border: 0; background: var(--so-verde); color: var(--so-profundo); }
+a.botao.pequeno { min-height: 40px; padding: 0 var(--sp-3); font-size: var(--fs-sm); border-width: 1px; border-radius: var(--r-chip); }
+.grade .grade__hist { background: repeating-linear-gradient(135deg, var(--bg), var(--bg) 6px, var(--card) 6px, var(--card) 12px); }
+.grade thead th.grade__hist strong { color: var(--texto-2); }
+.estado-escala { border-left: 4px solid var(--borda); }
+.estado-escala--rascunho { border-left-color: var(--alerta); }
+.estado-escala--publicada { border-left-color: var(--ok); }
+.estado-escala--em_correcao { border-left-color: var(--alerta); background: var(--alerta-bg); }
+.mudancas td, .mudancas th { padding: var(--sp-1) var(--sp-2); text-align: left; border-bottom: 1px solid var(--borda); font-size: var(--fs-sm); }
+.mudancas { border-collapse: collapse; width: 100%; }
+
+.mural { background: var(--card); color: #000; }
+.mural__cabeca { display: flex; justify-content: space-between; gap: var(--sp-3); align-items: baseline; flex-wrap: wrap; }
+.mural__rascunho { color: var(--negativo); font-weight: var(--fw-bold); letter-spacing: .04em; }
+.mural table { border-collapse: collapse; width: 100%; font-size: 12px; margin-bottom: var(--sp-3); }
+.mural th, .mural td { border: 1px solid #999; padding: 2px 3px; text-align: center; }
+.mural th:first-child, .mural td:first-child { text-align: left; white-space: nowrap; }
+.mural .dom { background: #eee; }
+.mural__legenda { font-size: 12px; }
+.minha-escala li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda); }
+.minha-escala li.hoje { font-weight: var(--fw-bold); }
+.minha-escala li.passado { color: var(--texto-2); }
+
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body { background: #fff; }
+  .nao-imprimir, header, nav, footer, .chips { display: none !important; }
+  .mural { box-shadow: none; border: 0; padding: 0; }
+  .mural__rascunho { color: #000; border: 2px solid #000; padding: 2px 6px; }
+}

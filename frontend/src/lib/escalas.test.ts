@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { horasParaMinutos } from "../features/escalas/vinculo";
 
-import { dataBR, diasDaMascara, duracao, hhmm, hhmmFim, paraMinutos, valorRegra } from "./escalas";
+import { dataBR, diasDaMascara, duracao, escalaEditavel, hhmm, hhmmFim, paraMinutos, valorRegra } from "./escalas";
 import { telaDoEndereco } from "./telas";
 
 describe("horários da escala", () => {
@@ -32,6 +32,12 @@ describe("horários da escala", () => {
     expect(dataBR("2026-12-16")).toBe("16/12/2026");
   });
 
+  it("só rascunho e correção podem ser editados", () => {
+    expect(escalaEditavel("rascunho")).toBe(true);
+    expect(escalaEditavel("em_correcao")).toBe(true);
+    expect(escalaEditavel("publicada")).toBe(false);
+  });
+
   it("faixas de cobertura em texto", () => {
     expect(diasDaMascara(127)).toBe("todos os dias");
     expect(diasDaMascara(31)).toBe("seg a sex");
@@ -46,5 +52,8 @@ describe("horários da escala", () => {
     expect(telaDoEndereco("/escalas/equipe/abc")?.codigo).toBe("FUN-02");
     expect(telaDoEndereco("/escalas/periodos")?.codigo).toBe("ESC-03");
     expect(telaDoEndereco("/escalas/periodos/xyz")?.codigo).toBe("ESC-04");
+    expect(telaDoEndereco("/escalas/periodos/xyz/publicar")?.codigo).toBe("ESC-05");
+    expect(telaDoEndereco("/minha-escala")?.codigo).toBe("ESC-06");
+    expect(telaDoEndereco("/escalas/periodos/xyz/mural")?.codigo).toBe("ESC-07");
   });
 });

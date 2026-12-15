@@ -1,0 +1,302 @@
+"""Etapa 6.3: publicação da escala, revisões imutáveis, mural e "Minha escala".
+
+- Publicar é de uma vez (tudo ou nada) e com a versão da grade: dois gestores na mesma versão
+  não se sobrescrevem.
+- Só publica sem conflito obrigatório (inclui o histórico que falta). Alertas e lacunas de cobertura pedem a
+  decisão registrada; a partir da segunda revisão, o motivo da correção.
+- Revisão publicada não muda: corrigir abre a grade de novo e a revisão anterior continua valendo
+  até a próxima.
+- Mural e "Minha escala" mostram só nome, turnos e folgas da última revisão publicada.
+- Auditoria sem dados pessoais.
+"""
+
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models.organization import Store
+from app.models.user import User
+from app.models.workforce import WfEmployee, WfSchedule, WfScheduleRevision, WfSector
+from app.schemas import workforce as sc
+from app.services import workforce as base
+from app.services import workforce_check as wc
+from app.services import workforce_schedule as ws
+from app.services.locations import NotFoundError
+
+ConflictError = base.ConflictError
+
+
+def _label(c: wc.Cell | None) -> str:
+    if c is None:
+        return "sem definição"
+    if c.kind == "folga":
+        return "folga"
+    return f"{c.shift_code} {wc.hm(c.start or 0)}–{wc.hm((c.start or 0) + c.span)}"
+
+
+def publish(db: Session, actor: User, schedule_id: UUID, data: sc.PublishIn) -> WfScheduleRevision:
+    s = ws._schedule(db, actor, schedule_id)
+    if s.status not in ws.EDITAVEIS:
+        raise ConflictError("Esta escala já está publicada. Use Corrigir para abrir uma nova revisão.")
+    if s.version != data.version:
+        raise ConflictError(
+            "Outra pessoa alterou esta escala agora há pouco. Confira a grade antes de publicar."
+        )
+    sobrepostas = db.scalar(
+        select(WfSchedule).where(
+            WfSchedule.store_id == s.store_id,
+            WfSchedule.id != s.id,
+            WfSchedule.status.in_(ws.PUBLICADAS),
+            WfSchedule.starts_on <= s.ends_on,
+            WfSchedule.ends_on >= s.starts_on,
+        )
+    )
+    if sobrepostas is not None:
+        raise ConflictError(
+            f"Já existe escala publicada de {sobrepostas.starts_on:%d/%m/%Y} a "
+            f"{sobrepostas.ends_on:%d/%m/%Y} que cobre parte destes dias. "
+            "Corrija aquela escala ou ajuste o período."
+        )
+    ctx = ws.context(db, s)
+    report = ctx.report()
+    bloqueios = report.blocking
+    if bloqueios:
+        raise ws._violation(
+            f"A escala tem {len(bloqueios)} conflito(s) que bloqueiam a publicação. "
+            f"Primeiro: {bloqueios[0].message}"
+        )
+    alertas = [i for i in report.issues if i.severity != wc.OBRIGATORIA]
+    if (alertas or report.gaps) and not data.alert_decision:
+        raise ws._violation(
+            f"Há {len(alertas)} alerta(s) e {len(report.gaps)} faixa(s) abaixo da cobertura mínima: "
+            "registre a decisão (por que publicar assim) antes de publicar."
+        )
+    anterior = ws.latest_revision(db, s.id)
+    if anterior is not None and not data.reason:
+        raise ws._violation("Informe o motivo da correção: ele fica guardado com a nova revisão.")
+    numero = anterior.number + 1 if anterior else 1
+    celulas = [ws._cell_of(a) for a in sorted(ctx.assignments, key=lambda a: (a.day, str(a.employee_id)))]
+    descoberto = sum(g.minutes for g in report.gaps)
+    ws._lock(db, s, data.version, status="publicada", undo_cells=None)
+    rev = WfScheduleRevision(
+        organization_id=s.organization_id,
+        schedule_id=s.id,
+        number=numero,
+        published_at=datetime.now(UTC),
+        published_by=actor.id,
+        reason=data.reason.strip() if data.reason else None,
+        alert_decision=data.alert_decision.strip() if data.alert_decision else None,
+        alerts=len(alertas) + len(report.gaps),
+        uncovered_minutes=descoberto,
+        cells=[ws.cell_json(c) for c in celulas],
+        params={
+            "week_start": s.week_start,
+            "rules": ctx.rules_on(s.starts_on),
+            "holidays": {d.isoformat(): n for d, n in ctx.holidays.items()},
+            "day_limits": {d.isoformat(): list(v) for d, v in ctx.limits.items()},
+            "history_days": len(ctx.hist_days),
+            "demands": len(ctx.demands),
+        },
+    )
+    db.add(rev)
+    try:
+        db.flush()
+    except IntegrityError as exc:  # outra publicação simultânea criou a mesma revisão
+        db.rollback()
+        raise ConflictError("Outra pessoa publicou esta escala agora há pouco. Confira a grade.") from exc
+    base._audit(
+        db,
+        actor,
+        "wf.schedule.published",
+        "wf_schedule",
+        s.id,
+        revision=numero,
+        cells=len(celulas),
+        alerts=rev.alerts,
+    )
+    db.commit()
+    return rev
+
+
+def reopen(db: Session, actor: User, schedule_id: UUID, data: sc.VersionIn) -> WfSchedule:
+    """Abre a correção: a grade volta a ser editável; a última revisão continua valendo até publicar outra."""
+    s = ws._schedule(db, actor, schedule_id)
+    if s.status != "publicada":
+        raise ConflictError("Só uma escala publicada pode ser corrigida.")
+    ws._lock(db, s, data.version, status="em_correcao")
+    base._audit(db, actor, "wf.schedule.reopened", "wf_schedule", s.id, version=data.version + 1)
+    db.commit()
+    db.refresh(s)
+    return s
+
+
+def discard(db: Session, actor: User, schedule_id: UUID, data: sc.VersionIn) -> WfSchedule:
+    """Descarta a correção: a grade volta a ser a da última revisão publicada."""
+    s = ws._schedule(db, actor, schedule_id)
+    if s.status != "em_correcao":
+        raise ConflictError("Não há correção em andamento nesta escala.")
+    rev = ws.latest_revision(db, s.id)
+    assert rev is not None
+    shifts = ws.context(db, s).shifts
+    ws._lock(db, s, data.version, status="publicada", undo_cells=None, generation=None)
+    ws._replace(db, s, [ws.cell_from_json(d) for d in rev.cells], shifts, actor)
+    base._audit(db, actor, "wf.schedule.correction_discarded", "wf_schedule", s.id, revision=rev.number)
+    db.commit()
+    db.refresh(s)
+    return s
+
+
+def revisions(db: Session, user: User, schedule_id: UUID) -> sc.RevisionsOut:
+    s = ws._schedule(db, user, schedule_id)
+    revs = list(
+        db.scalars(
+            select(WfScheduleRevision)
+            .where(WfScheduleRevision.schedule_id == s.id)
+            .order_by(WfScheduleRevision.number.desc())
+        )
+    )
+    changes: list[sc.ChangeOut] = []
+    if revs:
+        antes = {(c.employee_id, c.day): c for c in map(ws.cell_from_json, revs[0].cells)}
+        ctx = ws.context(db, s)
+        agora = {(a.employee_id, a.day): ws._cell_of(a) for a in ctx.assignments}
+        for key in sorted(set(antes) | set(agora), key=lambda k: (k[1], str(k[0]))):
+            a, b = _label(antes.get(key)), _label(agora.get(key))
+            if a != b or (antes.get(key) and agora.get(key) and antes[key].sector_id != agora[key].sector_id):
+                changes.append(sc.ChangeOut(employee_id=key[0], day=key[1], before=a, after=b))
+    return sc.RevisionsOut(revisions=[sc.RevisionOut.model_validate(r) for r in revs], changes=changes)
+
+
+def mural(db: Session, user: User, schedule_id: UUID, versao: str | None) -> sc.MuralOut:
+    """Escala para imprimir ou afixar: só nome, turnos e folgas, por setor."""
+    s = ws._schedule(db, user, schedule_id)
+    ctx = ws.context(db, s)
+    rev: WfScheduleRevision | None = None
+    if versao == "rascunho":
+        cells = [ws._cell_of(a) for a in ctx.assignments]
+    else:
+        q = select(WfScheduleRevision).where(WfScheduleRevision.schedule_id == s.id)
+        if versao:
+            if not versao.isdigit():
+                raise NotFoundError("Revisão não encontrada.")
+            q = q.where(WfScheduleRevision.number == int(versao))
+        rev = db.scalar(q.order_by(WfScheduleRevision.number.desc()).limit(1))
+        if versao and rev is None:
+            raise NotFoundError("Revisão não encontrada.")
+        cells = (
+            [ws.cell_from_json(d) for d in rev.cells] if rev else [ws._cell_of(a) for a in ctx.assignments]
+        )
+    nome_setor = {x.id: x.name for x in ctx.sectors}
+    por_pessoa: dict[UUID, dict[str, str]] = {}
+    legenda: dict[str, sc.MuralShift] = {}
+    for c in cells:
+        rotulo = "FG"
+        if c.kind == "turno":
+            emp_setor = ctx.people[c.employee_id].sector_id if c.employee_id in ctx.people else None
+            rotulo = c.shift_code or "?"
+            if c.sector_id and c.sector_id != emp_setor:
+                rotulo += " " + nome_setor.get(c.sector_id, "")[:3]
+            legenda.setdefault(
+                c.shift_code or "?",
+                sc.MuralShift(
+                    code=c.shift_code or "?",
+                    start_minute=c.start or 0,
+                    end_minute=c.end or 0,
+                    break_minutes=c.break_minutes,
+                ),
+            )
+        por_pessoa.setdefault(c.employee_id, {})[c.day.isoformat()] = rotulo
+    setores: list[sc.MuralSector] = []
+    for setor in ctx.sectors:
+        gente = sorted((e for e in ctx.emps if e.sector_id == setor.id), key=lambda e: e.full_name)
+        if gente:
+            setores.append(
+                sc.MuralSector(
+                    id=setor.id,
+                    name=setor.name,
+                    people=[sc.MuralPerson(name=e.full_name, cells=por_pessoa.get(e.id, {})) for e in gente],
+                )
+            )
+    store = db.get(Store, s.store_id)
+    return sc.MuralOut(
+        store_name=store.name if store else "",
+        starts_on=s.starts_on,
+        ends_on=s.ends_on,
+        draft=rev is None,
+        revision=rev.number if rev else None,
+        published_at=rev.published_at if rev else None,
+        days=[ws._grid_day(ctx, d) for d in wc.periodo(s.starts_on, s.ends_on)],
+        sectors=setores,
+        legend=sorted(legenda.values(), key=lambda x: (x.start_minute, x.code)),
+    )
+
+
+def my_schedule(db: Session, user: User) -> sc.MyScheduleOut:
+    """Escala publicada da pessoa ligada ao usuário: da semana passada às próximas 8 semanas."""
+    emp = db.scalar(
+        select(WfEmployee).where(
+            WfEmployee.user_id == user.id, WfEmployee.organization_id == user.organization_id
+        )
+    )
+    if emp is None:
+        return sc.MyScheduleOut(linked=False)
+    store = db.get(Store, emp.store_id)
+    assert store is not None
+    hoje = base.store_today(store)
+    ini, fim = hoje - timedelta(days=7), hoje + timedelta(days=56)
+    setores = {x.id: x.name for x in db.scalars(select(WfSector).where(WfSector.store_id == emp.store_id))}
+    dias: dict[date, sc.MyDay] = {}
+    escalas = db.scalars(
+        select(WfSchedule).where(
+            WfSchedule.store_id == emp.store_id,
+            WfSchedule.status.in_(ws.PUBLICADAS),
+            WfSchedule.starts_on <= fim,
+            WfSchedule.ends_on >= ini,
+        )
+    )
+    for s in escalas:
+        rev = ws.latest_revision(db, s.id)
+        if rev is None:
+            continue
+        for d in rev.cells:
+            if d["employee_id"] != str(emp.id):
+                continue
+            c = ws.cell_from_json(d)
+            if ini <= c.day <= fim:
+                dias[c.day] = sc.MyDay(
+                    day=c.day,
+                    weekday=c.day.weekday(),
+                    kind=c.kind,
+                    shift_code=c.shift_code,
+                    start_minute=c.start,
+                    end_minute=c.end,
+                    break_minutes=c.break_minutes if c.kind == "turno" else None,
+                    sector_name=setores.get(c.sector_id) if c.sector_id else None,
+                    revision=rev.number,
+                )
+    return sc.MyScheduleOut(
+        linked=True,
+        full_name=emp.full_name,
+        store_name=store.name,
+        today=hoje,
+        days=[dias[d] for d in sorted(dias)],
+    )
+
+
+def link_user(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeUserLink) -> WfEmployee:
+    """Liga (ou desliga) o usuário do app à pessoa da equipe, para ela ver a própria escala."""
+    emp = ws._own(actor, db.get(WfEmployee, employee_id), "Pessoa")
+    if data.user_id is not None:
+        alvo = db.get(User, data.user_id)
+        if alvo is None or alvo.organization_id != actor.organization_id:
+            raise NotFoundError("Usuário não encontrado.")
+        outro = db.scalar(select(WfEmployee).where(WfEmployee.user_id == alvo.id, WfEmployee.id != emp.id))
+        if outro is not None:
+            raise ConflictError("Este usuário já está ligado a outra pessoa da equipe.")
+    emp.user_id = data.user_id
+    base._audit(db, actor, "wf.employee.user_linked", "wf_employee", emp.id, linked=data.user_id is not None)
+    db.commit()
+    return emp

@@ -578,10 +578,63 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 3. Adaptar `docs/ROTEIRO_EQUIPE.html` aos dados do Cristal e fazê-lo com a equipe, incluindo a validade depois das 21h em Brasília (ainda não conferida no servidor).
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
 5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: 6.1 base (**concluída**, ver
-   "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → **6.3 motor OR-Tools e publicação** (próxima) → 6.4 assiduidade,
-   ponto e n8n → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
+   "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → 6.3 motor OR-Tools e publicação (**concluída**, ver
+   "Etapa 6.3") → **6.4 assiduidade, ponto, n8n, assistente de IA e perfis de acesso** (próxima) → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
    Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
+
+## Etapa 6.3 — Escalas: geração automática, histórico e publicação: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
+
+### Entregue
+- Motor de geração (`backend/app/services/workforce_engine.py`, OR-Tools CP-SAT 9.15, nova dependência): só usa combinações que o
+  validador aceita célula a célula; regras obrigatórias são restrições (um turno por dia, descanso de 11h inclusive contra o último dia do
+  histórico, dias seguidos, dias do 5x2/6x1 por semana, domingo alternado e "a cada N semanas", contando o histórico). Depois, nesta ordem
+  de peso: cobertura mínima, dias do regime, horas além da carga, troca de turno e equilíbrio de domingos. Faltas e comportamento não entram.
+  Tempo limite de 5 a 60 s, semente fixa. Resultado: ótima, válida, impossível, tempo esgotado ou dados recusados; se não achar escala,
+  nada é gravado e a tela explica o motivo. "Manter as células preenchidas" (o motor só completa) ou refazer tudo; "Desfazer geração".
+- Histórico (migração 0015, só cria tabelas e colunas): 14 dias antes do período (`wf_history_days`), editáveis na própria grade
+  ("Mostrar os 14 dias antes do período"). Dia coberto por outra escala publicada vem dela e fica só para leitura. O validador passa a
+  contar dias seguidos, descanso e domingos com o histórico; sem histórico dá para simular, mas não publicar ("Faltam N dia(s) do histórico").
+- Publicação (`backend/app/services/workforce_publish.py`): tudo ou nada, com a trava de versão; recusa se houver conflito obrigatório,
+  se houver alerta ou falta de cobertura sem decisão registrada, se for correção sem motivo, ou se o período se sobrepuser a outra escala
+  publicada da loja. Cada publicação grava uma revisão imutável (`wf_schedule_revisions`) com as células, as regras e parâmetros usados,
+  a decisão e o motivo. "Corrigir" abre uma correção (a revisão anterior continua valendo até publicar a nova); "Descartar correção"
+  volta à última revisão.
+- Telas: `ESC-04` grade ganhou a faixa de estado (rascunho, publicada, em correção), o cartão "Gerar escala" e as colunas do histórico;
+  `ESC-05` conferir e publicar (`/escalas/periodos/:scheduleId/publicar`) com o resumo, o que muda em relação à revisão publicada, a
+  decisão, o motivo e a lista de revisões; `ESC-06` "Minha escala" (`/minha-escala`) para quem tem usuário ligado a uma pessoa da equipe,
+  com atalho no Início; `ESC-07` mural A4 por setor para imprimir (`/escalas/periodos/:scheduleId/mural`), só nome, turno e folga,
+  com "RASCUNHO" em destaque quando não publicado. Na ficha da pessoa (`FUN-02`), "Acesso ao app" liga o usuário (só administrador).
+- Na grade e no mural a folga passou a ser "FG" (a letra "F" podia ser confundida com um código de turno).
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 352 passaram, 16 ignorados (PostgreSQL, no CI); 16 testes novos em `tests/test_workforce_publish.py`
+  (motor aprovado pelo validador, domingo e descanso contando o histórico, dias seguidos com histórico, células fixas, 7 dias fixos =
+  impossível, regime não ultrapassado mesmo faltando gente, histórico só onde há vínculo, gerar/desfazer, simular sem histórico,
+  geração impossível não grava, publicação com decisão/motivo/versão e revisão imutável, descartar correção, sobreposição, histórico
+  travado, mural sem dados pessoais, minha escala, isolamento e permissões).
+- Migração 0015: `alembic upgrade head`, `alembic check` sem diferenças, downgrade para 0014 e upgrade de novo.
+- Quebra proposital, cada uma derrubou pelo menos um teste e foi restaurada (16): no motor, descanso com o histórico, dias seguidos,
+  domingo alternado, célula validada, dias do regime; no validador, histórico que falta; na publicação, conflito obrigatório, decisão,
+  motivo, sobreposição, escala já publicada; grade publicada não muda; histórico travado; usuário de outra empresa; trava de versão;
+  mural só com revisão publicada. Três delas (domingo, regime, já publicada) passavam sem teste na primeira rodada: os testes foram reforçados.
+- Frontend: `npm test` (70 testes) e `npm run build` sem erro.
+- Navegador local (dados fictícios), celular, como administrador: geração mantendo 8 células deu "Impossível" com o motivo, sem gravar;
+  refazendo tudo, "Melhor escala encontrada" sem conflitos; publicação com decisão sobre a cobertura virou "Publicada · revisão 1";
+  "Corrigir" abriu a correção; a tela de publicar mostrou "Nada mudou ainda" e pediu motivo; o mural mostrou a revisão 1; ligado o usuário
+  na ficha, "Minha escala" listou os turnos e o atalho apareceu no Início. Grade com histórico conferida em tamanho de computador.
+
+### NÃO verificado
+- PostgreSQL (roda no CI depois do push), a imagem Docker com o OR-Tools e o servidor de produção.
+- Tempo do motor com as 14 pessoas reais em 62 dias (com poucas pessoas fictícias leva menos de 1 s); impressão real em papel A4.
+- No navegador: telas como gerente, auditor e operador; descartar correção e publicar a revisão 2 (cobertos pelos testes da API).
+
+### Decisões e adiamentos
+- O assistente de IA (explicar conflitos e sugerir trocas) e os perfis "Gerente da loja", "Departamento Pessoal" e "Funcionário"
+  ficam para a 6.4: dependem da conta de API e do limite de gasto definidos pelo dono.
+- "Minha escala" vale para qualquer usuário ligado a uma pessoa pelo administrador; mostra só escalas publicadas, de 7 dias atrás
+  a 8 semanas à frente.
+- Sem histórico, o motor trata os dias anteriores como não trabalhados (só simulação); publicar exige o histórico completo.
 
 ## Etapa 6.2 — Escalas: validador da escala, cobertura e grade: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
 

@@ -441,6 +441,7 @@ def employee_view(
         payroll_code=emp.payroll_code,
         is_active=emp.is_active,
         current_contract=sc.ContractOut.model_validate(cur) if cur else None,
+        user_id=emp.user_id,
         contracts=[sc.ContractOut.model_validate(c) for c in contracts] if with_history else [],
         warnings=[sc.Problem(rule=p.rule, severity=p.severity, message=p.message) for p in (warnings or [])],
     )

@@ -39,7 +39,10 @@ class WfEmployee(IdMixin, TimestampMixin, Base):
     """Pessoa da equipe. Dados pessoais mínimos: nome, função e código na folha (sem CPF nem contato)."""
 
     __tablename__ = "wf_employees"
-    __table_args__ = (UniqueConstraint("organization_id", "client_request_id", name="uq_wf_employee_idem"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "client_request_id", name="uq_wf_employee_idem"),
+        UniqueConstraint("user_id", name="uq_wf_employee_user"),
+    )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
     store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
@@ -47,6 +50,10 @@ class WfEmployee(IdMixin, TimestampMixin, Base):
     job_title: Mapped[str] = mapped_column(String(100))
     sector_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_sectors.id"), index=True)
     payroll_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # Usuário do app ligado à pessoa: vê só a própria escala publicada ("Minha escala").
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", name="fk_wf_employees_user_id"), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     client_request_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
@@ -169,7 +176,10 @@ class WfDayLimit(IdMixin, TimestampMixin, Base):
 
 
 class WfSchedule(IdMixin, TimestampMixin, Base):
-    """Escala de um período da loja. Nesta etapa só existe rascunho; `version` detecta edição concorrente."""
+    """Escala de um período da loja; `version` detecta edição concorrente.
+
+    Estados: `rascunho` (nunca publicada), `publicada` (vale a última revisão) e `em_correcao` (a última
+    revisão continua valendo enquanto a correção é feita na grade)."""
 
     __tablename__ = "wf_schedules"
     __table_args__ = (UniqueConstraint("organization_id", "client_request_id", name="uq_wf_schedule_idem"),)
@@ -184,6 +194,50 @@ class WfSchedule(IdMixin, TimestampMixin, Base):
     note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     client_request_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    # Células antes da última geração automática (para "Desfazer geração") e o resultado do motor.
+    undo_cells: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    generation: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+
+
+class WfScheduleRevision(IdMixin, Base):
+    """Revisão publicada: imutável. Guarda as células, os parâmetros usados e o motivo da correção."""
+
+    __tablename__ = "wf_schedule_revisions"
+    __table_args__ = (UniqueConstraint("schedule_id", "number", name="uq_wf_revision_number"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    schedule_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_schedules.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    published_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    alert_decision: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    alerts: Mapped[int] = mapped_column(Integer, default=0)
+    uncovered_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    cells: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class WfHistoryDay(IdMixin, TimestampMixin, Base):
+    """Dia de antes do sistema (turno ou folga) informado pelo gestor, para a transição 6x1 → 5x2.
+
+    Dias cobertos por escala publicada vêm dela, não daqui."""
+
+    __tablename__ = "wf_history_days"
+    __table_args__ = (UniqueConstraint("employee_id", "day", name="uq_wf_history_day"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(10))  # turno | folga
+    shift_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    sector_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("wf_sectors.id"), nullable=True)
+    start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    end_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    break_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    break_start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
 
 
 class WfAssignment(IdMixin, TimestampMixin, Base):

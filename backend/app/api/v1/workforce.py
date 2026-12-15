@@ -1,4 +1,6 @@
-"""Rotas do módulo Escalas e Ponto (etapa 6.1). Leitura: admin, gerente e auditor. Escrita: admin e gerente.
+"""Rotas do módulo Escalas e Ponto (etapas 6.1 a 6.3).
+
+Leitura: admin, gerente e auditor. Escrita: admin e gerente.
 Regras trabalhistas: só o admin cria, valida ou encerra."""
 
 from collections.abc import Callable
@@ -8,10 +10,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from app.api.deps import DbSession, require_roles
+from app.api.deps import CurrentUser, DbSession, require_roles
 from app.models.user import Role, User
 from app.schemas import workforce as sc
 from app.services import workforce as svc
+from app.services import workforce_publish as pub
 from app.services import workforce_schedule as sched
 from app.services.locations import NotFoundError
 
@@ -245,3 +248,70 @@ def get_grid(schedule_id: UUID, db: DbSession, user: Reader):
 def update_cells(schedule_id: UUID, body: sc.CellsUpdate, db: DbSession, actor: Writer):
     _run(sched.update_cells, db, actor, schedule_id, body)
     return _run(sched.grid, db, actor, schedule_id)
+
+
+# ---------- etapa 6.3: geração, publicação, mural e minha escala ----------
+
+
+@router.post("/workforce/schedules/{schedule_id}/generate", response_model=sc.GenerateOut)
+def generate(schedule_id: UUID, body: sc.GenerateIn, db: DbSession, actor: Writer):
+    """Gera a escala com o motor (OR-Tools). Sem solução, nada muda e o motivo volta em `status`/`message`."""
+    res = _run(sched.generate, db, actor, schedule_id, body)
+    return sc.GenerateOut(
+        status=res.status,
+        message=res.message,
+        seconds=res.seconds,
+        uncovered_minutes=res.uncovered_minutes,
+        grid=_run(sched.grid, db, actor, schedule_id),
+    )
+
+
+@router.post("/workforce/schedules/{schedule_id}/undo", response_model=sc.GridOut)
+def undo_generation(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer):
+    _run(sched.undo_generation, db, actor, schedule_id, body)
+    return _run(sched.grid, db, actor, schedule_id)
+
+
+@router.post("/workforce/schedules/{schedule_id}/publish", response_model=sc.RevisionOut)
+def publish(schedule_id: UUID, body: sc.PublishIn, db: DbSession, actor: Writer):
+    return _run(pub.publish, db, actor, schedule_id, body)
+
+
+@router.post("/workforce/schedules/{schedule_id}/reopen", response_model=sc.GridOut)
+def reopen(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer):
+    _run(pub.reopen, db, actor, schedule_id, body)
+    return _run(sched.grid, db, actor, schedule_id)
+
+
+@router.post("/workforce/schedules/{schedule_id}/discard", response_model=sc.GridOut)
+def discard(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer):
+    _run(pub.discard, db, actor, schedule_id, body)
+    return _run(sched.grid, db, actor, schedule_id)
+
+
+@router.get("/workforce/schedules/{schedule_id}/revisions", response_model=sc.RevisionsOut)
+def revisions(schedule_id: UUID, db: DbSession, user: Reader):
+    return _run(pub.revisions, db, user, schedule_id)
+
+
+@router.get("/workforce/schedules/{schedule_id}/mural", response_model=sc.MuralOut)
+def mural(
+    schedule_id: UUID,
+    db: DbSession,
+    user: Reader,
+    versao: Annotated[str | None, Query(max_length=10)] = None,
+):
+    """Mural para imprimir: última revisão publicada, uma revisão (`versao=2`) ou `versao=rascunho`."""
+    return _run(pub.mural, db, user, schedule_id, versao)
+
+
+@router.get("/workforce/me/schedule", response_model=sc.MyScheduleOut)
+def my_schedule(db: DbSession, user: CurrentUser):
+    """Escala publicada da própria pessoa (qualquer perfil, desde que ligado a uma pessoa da equipe)."""
+    return pub.my_schedule(db, user)
+
+
+@router.put("/workforce/employees/{employee_id}/user", response_model=sc.EmployeeOut)
+def link_user(employee_id: UUID, body: sc.EmployeeUserLink, db: DbSession, actor: Admin):
+    emp = _run(pub.link_user, db, actor, employee_id, body)
+    return svc.employee_view(db, emp, with_history=True)
