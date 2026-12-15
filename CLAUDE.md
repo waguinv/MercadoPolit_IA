@@ -58,6 +58,17 @@ Sistema completo local: `backend/.venv/Scripts/python.exe scripts/dev_local.py` 
 5. `git status`: nenhum `.env`, banco `.db`, token ou ZIP versionado.
 6. Atualizar `STATUS_DESENVOLVIMENTO.md` separando **verificado** de **NÃO verificado**; commit; push.
 
+## Módulos Escalas e Ponto e Contabilidade (decididos em 2026-12-15)
+Especificações: `docs/MODULO_ESCALAS_PONTO.md`, `docs/MODULO_CONTABILIDADE.md`; referência de produto: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
+- Escalas e Ponto é **módulo isolado**: código e tabelas próprios, sem depender de estoque, recebimento ou ERP (pode virar produto à parte).
+- **Validador único** de regras, separado da tela, repetido no servidor antes de gravar; o motor (OR-Tools CP-SAT) gera; a IA só explica e
+  sugere (sugestão passa pelo validador); o n8n só automatiza pela API; **quem publica é o gestor**. Nada automático em punição, desconto ou folha.
+- Regra obrigatória bloqueia; preferência alerta com decisão registrada. Regras têm origem, vigência, escopo e severidade; a CCT de Marabá
+  vale só no Cristal. Não anunciar conformidade automática.
+- Minutos inteiros; data local da jornada; intervalos com início incluído e fim excluído. Escala publicada é imutável (nova revisão com motivo).
+- Marcação com hora do servidor, nunca apagada; ausência de marcação vira pendência, não falta. Controle interno: não é ponto oficial.
+- Dados do piloto (Cristal) são configuração da unidade, nunca padrão do produto. Nada de dados pessoais reais em testes, exemplos ou docs.
+
 ## Estrutura
 `backend/app/{api/v1,core,db,models,schemas,services,integrations/sysordem}` · `backend/tests` ·
 `backend/alembic/versions` (uma migração por etapa: 0001…) · `docs/` · `scripts/` · `frontend/` (React + Vite; identidade visual SysOrdem em `src/tokens.css`, copiada do `sysordem-dashbord`: não inventar cores).

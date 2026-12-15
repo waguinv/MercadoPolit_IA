@@ -577,18 +577,22 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 2. Corrigir o que aparecer na operação, incluindo os saldos ainda não conferidos e os pontos abertos de `docs/SYSORDEM_CONTRATOS.md`.
 3. Adaptar `docs/ROTEIRO_EQUIPE.html` aos dados do Cristal e fazê-lo com a equipe, incluindo a validade depois das 21h em Brasília (ainda não conferida no servidor).
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
-5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), em etapas: **6.1** funcionários e regras → 6.2 escalas com rodízio
-   de domingo → 6.3 marcação pelo celular → 6.4 tratamento → 6.5 apuração e espelho. Especificação: `docs/MODULO_ESCALAS_PONTO.md`.
+5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: **6.1** base (perfil por loja,
+   pessoas, vínculos, postos, turnos, regras com vigência) → 6.2 validador e grade → 6.3 motor OR-Tools e publicação → 6.4 assiduidade,
+   ponto e n8n → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
    Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
 
-## Módulo Escalas e Ponto: PLANEJADO (2026-12-15), nada implementado
-- Decisões do dono: fica dentro do MercadoPilot; o funcionário marca o ponto no próprio celular; as lojas usam rodízio de domingo;
-  o cadastro de funcionários é feito no app.
+## Módulo Escalas e Ponto: PLANEJADO (2026-12-15), nada implementado no sistema
+- Decisões do dono: módulo isolado dentro do MercadoPilot; vale a regra de publicação automática do projeto; CLT até a convenção coletiva;
+  validar pela escala adotada (5x2 no Cristal a partir de 16/12/2026); funcionário marca no celular; cadastro no app; coordenadas pelo
+  endereço; folha no Domínio; n8n e IA na geração e no acompanhamento (motor e validador decidem, IA explica, n8n automatiza, gestor publica).
+- Referência de produto adotada como base: `docs/ESCALAS_REFERENCIA_PRODUTO.md` (cobertura por posto e faixa, regras com vigência e severidade,
+  revisões imutáveis, marcação ausente vira pendência, indicadores com fórmula, testes de aceitação).
+- **Escala provisória 16/12/2026 a 05/01/2027 (planilha, fora do repositório): verificado** — OR-Tools com resultado ótimo; validador
+  independente com 195 conferências e nenhuma falha; 518 fórmulas recalculadas no Excel sem erro.
+  **NÃO verificado:** pessoas reais, histórico de folgas antes de 16/12, quem opera caixa, cláusulas da CCT e acordo de feriados.
 - É controle interno: não substitui o registro de ponto oficial (Portaria MTP 671/2021).
-- Respostas do dono no mesmo dia: CLT até chegar a convenção coletiva; validar pela escala adotada, hoje **5x2**; coordenadas a partir do
-  endereço da loja; a contabilidade usa o **Domínio**.
-- Pendências que não bloqueiam a 6.1: convenção coletiva, regra de domingo das mulheres, endereço e CNPJ das lojas, materiais do Domínio.
 
 ## Módulo Contabilidade: PLANEJADO (2026-12-15), nada implementado
 - Central de entregas ao escritório contábil, no celular e no computador, com painel. Começa pela folha no layout do Domínio e nasce preparada
