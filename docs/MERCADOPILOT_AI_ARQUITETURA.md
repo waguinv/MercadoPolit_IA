@@ -86,6 +86,11 @@ Decidido pelo dono em 2026-12-15. Escalas com rodízio de domingo, marcação de
 tratamento de marcações sem apagar nada, apuração de horas e espelho. Cadastro de funcionários feito no app, sem ERP.
 Não é o registro de ponto oficial da Portaria MTP 671/2021. Especificação completa: `docs/MODULO_ESCALAS_PONTO.md`.
 
+### 7.7 Contabilidade
+Decidido pelo dono em 2026-12-15. Central de entregas ao escritório contábil (celular e computador) com painel: competências, entregas,
+versões de arquivo, pendências e de-para. Começa pela folha no layout do Domínio; fiscal e contábil entram depois como novas fontes.
+Especificação completa: `docs/MODULO_CONTABILIDADE.md`.
+
 ## 8. Modelo de dados conceitual
 `Organization`, `Store`, `StockLocation`, `User`, `Membership`, `Role`, `Permission`, `ProductReference`, `UnitReference`, `InventorySession`, `InventoryCount`, `InventoryDiscrepancy`, `InventoryRecount`, `Receiving`, `ReceivingItem`, `ReceivingDocument`, `OperationalMovement`, `MovementApproval`, `InternalConsumption`, `InternalConsumptionApproval`, `IntegrationJob`, `IntegrationAttempt`, `ExternalReference`, `AuditEvent`, `Attachment`, `Department`, `Purpose`, `CostCenter`. Todo registro de negócio precisa de tenant, timestamps e auditoria apropriada. Usar `Decimal` para valores monetários; quantidades devem ter unidade explícita.
 

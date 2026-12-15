@@ -19,6 +19,10 @@ Decidido pelo dono em 2026-12-15. Este documento é a especificação do módulo
 | Marcações | O **funcionário marca no próprio celular**, pelo app |
 | Escalas usadas | **Rodízio de domingo** (folgas semanais com revezamento aos domingos) |
 | Cadastro dos funcionários | Feito na ferramenta, pelo gerente ou admin |
+| Regras de cálculo | **CLT** até o dono conseguir a convenção coletiva (2026-12-15); valores editáveis |
+| Escala a validar agora | **5x2** (5 dias de trabalho e 2 folgas por semana), com rodízio de domingo. A validação segue o tipo de escala adotado |
+| Coordenadas da loja | Obtidas **a partir do endereço da loja** |
+| Sistema de folha da contabilidade | **Domínio** (Thomson Reuters). A entrega fica no módulo Contabilidade: `docs/MODULO_CONTABILIDADE.md` |
 
 ## 3. Quem faz o quê
 | Perfil | Pode |
@@ -34,7 +38,12 @@ Decidido pelo dono em 2026-12-15. Este documento é a especificação do módulo
 - Segregação: o gerente não aprova o pedido de ajuste do próprio ponto.
 
 ## 4. Cadastros
-- **Funcionário:** nome, loja, cargo, data de admissão (e de desligamento), jornada contratada (horas semanais, padrão 44h), sexo
+- **Loja (campos novos):** CNPJ, endereço completo, latitude, longitude e raio para marcação (padrão 150 m).
+  As coordenadas são buscadas **pelo endereço** num serviço público de mapas (OpenStreetMap/Nominatim, chamado pelo servidor; só o endereço
+  da loja é enviado, nenhum dado de funcionário). O gerente confere o ponto no mapa e pode corrigir com "Usar minha localização atual",
+  estando na loja. Se o serviço não achar o endereço, a tela diz isso e oferece a localização atual; nunca grava coordenada inventada.
+- **Funcionário:** nome, CPF (só para a contabilidade, mascarado nas telas), loja, cargo, data de admissão (e de desligamento),
+  **tipo de escala** (5x2 agora; 6x1 e 12x36 previstos), jornada contratada (horas semanais, padrão 44h), código do empregado no Domínio, sexo
   informado só para a regra de domingo do art. 386 (opcional e configurável, ver 5), acesso ao app (usuário ligado), situação (ativo, afastado, desligado).
   Desligado não é apagado: some das escalas futuras e mantém o histórico.
 - **Turnos (modelos de horário):** nome e horários, por exemplo "Manhã 07:00–15:20 com almoço 11:00–12:00". Duração calculada sozinha.
@@ -49,6 +58,12 @@ Decidido pelo dono em 2026-12-15. Este documento é a especificação do módulo
 - **Gerador de rodízio:** o gerente escolhe os funcionários, o turno padrão e quantas pessoas precisa por domingo; o app sugere as folgas
   distribuindo os domingos de folga. O gerente pode ajustar à mão antes de publicar.
 - **Publicar** a escala deixa ela visível para os funcionários. Mudança depois de publicada fica registrada (quem, quando, o quê) e avisa o funcionário.
+- **Validação pelo tipo de escala adotado.** Cada tipo tem suas regras; o funcionário segue o tipo do seu cadastro.
+  - **5x2 (em uso):** em cada semana (segunda a domingo) exatamente 5 dias de trabalho e 2 folgas, salvo feriado, férias, atestado ou
+    afastamento lançados; carga semanal igual à jornada contratada (44h em 5 dias = 8h48 por dia, ou a jornada que o gerente definir no turno);
+    com o rodízio de domingo, uma das 2 folgas cai no domingo nas semanas de folga dominical.
+  - 6x1 e 12x36: regras previstas, ligadas quando alguma loja adotar.
+  Fugir do tipo adotado gera alerta, como os abaixo.
 - **Alertas da escala** (não bloqueiam; o gerente vê e decide, e o alerta fica registrado):
   - mais de 6 dias seguidos sem folga (folga semanal, CLT art. 67);
   - comércio: folga no domingo pelo menos **1 vez a cada 3 semanas** (Lei 10.101/2000, art. 6º, parágrafo único);
@@ -88,7 +103,9 @@ Decidido pelo dono em 2026-12-15. Este documento é a especificação do módulo
 - **Banco de horas** (se ligado): saldo por funcionário, créditos e débitos, vencimento conforme o prazo configurado.
 - **Fechamento do mês:** o gerente fecha o período; depois de fechado, mudança só reabrindo, com motivo e registro.
 - **Espelho de ponto** por funcionário e mês, para imprimir ou salvar em PDF; o funcionário vê o próprio.
-- **Resumo para o contador** em planilha (CSV): por funcionário, totais do mês. O formato exato depende do sistema de folha do contador.
+- **Entrega para a contabilidade:** o fechamento do mês gera os totais por funcionário e por evento (horas extras 50% e 100%, horas noturnas,
+  faltas, atrasos, DSR a descontar, abonos). O arquivo no layout do **Domínio** e o acompanhamento da entrega ficam no módulo Contabilidade
+  (`docs/MODULO_CONTABILIDADE.md`). Uma planilha CSV simples também fica disponível para conferência.
 
 ## 9. Etapas propostas (uma migração por etapa, começando em `0013`)
 | Etapa | Entrega | Códigos de tela |
@@ -103,9 +120,9 @@ Cada etapa segue o checklist do `CLAUDE.md`: testes de regra, tenant, permissõe
 migração conferida; verificação no navegador em tamanho de celular; status atualizado separando verificado de NÃO verificado.
 
 ## 10. Em aberto (não bloqueia a etapa 6.1)
-1. Convenção coletiva dos comerciários das lojas: percentuais, domingos, feriados e banco de horas. Até lá, valores padrão da CLT, editáveis.
-2. Regra de domingo das mulheres (art. 386): ligar ou não, conforme o contador.
-3. Coordenadas e raio de cada loja, e se a localização deve ficar ligada.
-4. Sistema de folha do contador, para o formato do resumo.
+1. Convenção coletiva dos comerciários das lojas. Decidido: CLT até ela chegar; depois o admin ajusta os valores nas regras.
+2. Regra de domingo das mulheres (art. 386): ligar ou não, conforme o contador. Começa ligada como alerta.
+3. Endereço e CNPJ de cada loja (as coordenadas saem do endereço).
+4. Materiais do Domínio pedidos à contabilidade: ver `docs/MODULO_CONTABILIDADE.md`, seção 6.
 5. Quantos funcionários por loja (para saber se a loja precisa de ponto oficial além desta ferramenta).
 6. Selfie na marcação: só se o dono pedir, com consentimento LGPD.

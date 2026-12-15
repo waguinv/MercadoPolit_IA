@@ -579,12 +579,21 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
 5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), em etapas: **6.1** funcionários e regras → 6.2 escalas com rodízio
    de domingo → 6.3 marcação pelo celular → 6.4 tratamento → 6.5 apuração e espelho. Especificação: `docs/MODULO_ESCALAS_PONTO.md`.
+6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
+   Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
 
 ## Módulo Escalas e Ponto: PLANEJADO (2026-12-15), nada implementado
 - Decisões do dono: fica dentro do MercadoPilot; o funcionário marca o ponto no próprio celular; as lojas usam rodízio de domingo;
   o cadastro de funcionários é feito no app.
 - É controle interno: não substitui o registro de ponto oficial (Portaria MTP 671/2021).
-- Pendências que não bloqueiam a 6.1: convenção coletiva das lojas, regra de domingo das mulheres, coordenadas das lojas, formato da folha do contador.
+- Respostas do dono no mesmo dia: CLT até chegar a convenção coletiva; validar pela escala adotada, hoje **5x2**; coordenadas a partir do
+  endereço da loja; a contabilidade usa o **Domínio**.
+- Pendências que não bloqueiam a 6.1: convenção coletiva, regra de domingo das mulheres, endereço e CNPJ das lojas, materiais do Domínio.
+
+## Módulo Contabilidade: PLANEJADO (2026-12-15), nada implementado
+- Central de entregas ao escritório contábil, no celular e no computador, com painel. Começa pela folha no layout do Domínio e nasce preparada
+  para fiscal e contábil (competências, entregas, versões de arquivo, pendências, de-para, perfil Contabilidade).
+- O layout do Domínio não será inventado: depende do layout oficial e de um arquivo de exemplo da contabilidade (lista na seção 6 da especificação).
 
 ## Padrão visual único, com Configuração e Minha conta refeitas (2026-12-07)
 
