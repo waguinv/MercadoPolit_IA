@@ -81,6 +81,11 @@ Ponto único com formulários contextuais, campos compartilhados e histórico un
 ### 7.5 Painel e IA
 Começar com indicadores determinísticos e dados auditáveis. Preparar alertas de estoque, divergências, perdas, consumo e recebimentos pendentes. IA consultiva resume padrões e sugere ações para revisão humana; deve exibir período, fonte e limitações, sem inventar causa ou números e sem escrita automática.
 
+### 7.6 Escalas e Ponto (ferramenta gerencial interna)
+Decidido pelo dono em 2026-12-15. Escalas com rodízio de domingo, marcação de ponto pelo celular do funcionário (hora do servidor),
+tratamento de marcações sem apagar nada, apuração de horas e espelho. Cadastro de funcionários feito no app, sem ERP.
+Não é o registro de ponto oficial da Portaria MTP 671/2021. Especificação completa: `docs/MODULO_ESCALAS_PONTO.md`.
+
 ## 8. Modelo de dados conceitual
 `Organization`, `Store`, `StockLocation`, `User`, `Membership`, `Role`, `Permission`, `ProductReference`, `UnitReference`, `InventorySession`, `InventoryCount`, `InventoryDiscrepancy`, `InventoryRecount`, `Receiving`, `ReceivingItem`, `ReceivingDocument`, `OperationalMovement`, `MovementApproval`, `InternalConsumption`, `InternalConsumptionApproval`, `IntegrationJob`, `IntegrationAttempt`, `ExternalReference`, `AuditEvent`, `Attachment`, `Department`, `Purpose`, `CostCenter`. Todo registro de negócio precisa de tenant, timestamps e auditoria apropriada. Usar `Decimal` para valores monetários; quantidades devem ter unidade explícita.
 

@@ -577,6 +577,14 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 2. Corrigir o que aparecer na operação, incluindo os saldos ainda não conferidos e os pontos abertos de `docs/SYSORDEM_CONTRATOS.md`.
 3. Adaptar `docs/ROTEIRO_EQUIPE.html` aos dados do Cristal e fazê-lo com a equipe, incluindo a validade depois das 21h em Brasília (ainda não conferida no servidor).
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
+5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), em etapas: **6.1** funcionários e regras → 6.2 escalas com rodízio
+   de domingo → 6.3 marcação pelo celular → 6.4 tratamento → 6.5 apuração e espelho. Especificação: `docs/MODULO_ESCALAS_PONTO.md`.
+
+## Módulo Escalas e Ponto: PLANEJADO (2026-12-15), nada implementado
+- Decisões do dono: fica dentro do MercadoPilot; o funcionário marca o ponto no próprio celular; as lojas usam rodízio de domingo;
+  o cadastro de funcionários é feito no app.
+- É controle interno: não substitui o registro de ponto oficial (Portaria MTP 671/2021).
+- Pendências que não bloqueiam a 6.1: convenção coletiva das lojas, regra de domingo das mulheres, coordenadas das lojas, formato da folha do contador.
 
 ## Padrão visual único, com Configuração e Minha conta refeitas (2026-12-07)
 
