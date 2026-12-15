@@ -54,6 +54,15 @@ export interface Store {
   code: string;
   name: string;
   timezone: string;
+  cnpj?: string | null;
+  street?: string | null;
+  district?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postal_code?: string | null;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+  clock_radius_m?: number;
 }
 
 export interface Location {

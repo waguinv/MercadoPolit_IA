@@ -577,13 +577,59 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 2. Corrigir o que aparecer na operação, incluindo os saldos ainda não conferidos e os pontos abertos de `docs/SYSORDEM_CONTRATOS.md`.
 3. Adaptar `docs/ROTEIRO_EQUIPE.html` aos dados do Cristal e fazê-lo com a equipe, incluindo a validade depois das 21h em Brasília (ainda não conferida no servidor).
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
-5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: **6.1** base (perfil por loja,
-   pessoas, vínculos, postos, turnos, regras com vigência) → 6.2 validador e grade → 6.3 motor OR-Tools e publicação → 6.4 assiduidade,
+5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: 6.1 base (**concluída**, ver
+   "Etapa 6.1") → **6.2 validador e grade** (próxima; inclui os postos de cobertura por faixa de horário) → 6.3 motor OR-Tools e publicação → 6.4 assiduidade,
    ponto e n8n → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
    Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
 
-## Módulo Escalas e Ponto: PLANEJADO (2026-12-15), nada implementado no sistema
+## Etapa 6.1 — Escalas e Ponto, base: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
+
+### Entregue
+- Tabelas próprias `wf_*` (migração 0013): setores, pessoas, habilitação em outros setores, vínculos com vigência (5x2 ou 6x1, carga semanal,
+  intervalo), turnos-modelo, feriados e regras com origem, fonte, vigência, severidade e validação. A loja ganhou CNPJ, endereço,
+  coordenadas e raio para o ponto.
+- Validador único de regras (`backend/app/services/workforce_rules.py`), funções puras: 13 regras da CLT e da Lei 10.101/2000 com valor
+  padrão; precedência loja > empresa > CLT, respeitando a vigência; conferência de turno (intervalo do art. 71, intervalo máximo de 2h,
+  limite diário com horas extras, intervalo dentro do turno, turno que passa da meia-noite).
+- Vínculo: regra obrigatória bloqueia (carga semanal acima de 44h, intervalo abaixo do mínimo); 5x2 com 44h (8h48 por dia) gera **alerta**
+  de acordo de compensação por escrito (CLT art. 59, § 6º; Súmula 85). Mudança de regime cria vínculo novo e encerra o anterior na véspera;
+  desligamento encerra o vínculo e mantém o histórico.
+- Feriados nacionais de data fixa carregados de uma vez (sem repetir); estaduais e municipais cadastrados pela loja.
+- Busca de coordenadas pelo endereço da loja (OpenStreetMap/Nominatim, adaptador isolado, só o endereço da loja sai do sistema) ou pelo
+  GPS do aparelho; nada é salvo sem a pessoa conferir.
+- Telas: `ESC-01` turnos, setores e feriados (`/escalas`); `ESC-02` regras (`/escalas/regras`); `FUN-01` equipe (`/escalas/equipe`);
+  `FUN-02` pessoa (`/escalas/equipe/:employeeId`); atalho "Escalas e equipe" no Início; endereço, CNPJ e localização em Configuração > Lojas.
+- Permissões: administrador, gerente e auditor leem; administrador e gerente alteram; só o administrador troca ou valida regras.
+  Operador não vê o módulo. Usuário restrito a uma loja só enxerga a sua; outra empresa recebe 404. Toda alteração é auditada sem nome
+  ou dado pessoal. Cadastro de pessoa é idempotente (`client_request_id`).
+- O app passou a mostrar as mensagens de validação escritas pelo sistema (ex.: "CNPJ inválido.") em vez de só "Dados inválidos.".
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 313 passaram, 16 ignorados (os de PostgreSQL, que rodam no CI); 26 testes novos em `tests/test_workforce.py`.
+- Migração 0013: `alembic upgrade head`, `alembic check` sem diferenças, downgrade para 0012 e upgrade de novo.
+- Quebra proposital, cada uma derrubou pelo menos um teste e foi restaurada: intervalo acima de 6h, limite diário, loja restrita (pessoa e
+  setor), isolamento entre empresas, encerramento do vínculo anterior, precedência loja > empresa, bloqueio do vínculo, CNPJ, fim de vigência.
+- Frontend: `npm test` (68 testes) e `npm run build` sem erro.
+- Navegador local, tamanho de celular, como administrador: criar setores; turno com 30 min de intervalo bloqueado na hora com a explicação e
+  o botão Salvar travado; com 60 min, salvo como 8h48 de trabalho; cadastrar pessoa fictícia com o alerta de compensação; lista e ficha
+  mostrando "começa em 16/12/2026"; tela de regras; endereço da loja com CNPJ inválido recusado ("CNPJ inválido.") e válido salvo.
+  Ficha da pessoa conferida também em tamanho de computador.
+
+### NÃO verificado
+- PostgreSQL (roda no CI depois do push) e o servidor de produção.
+- "Buscar no mapa" com o serviço real do OpenStreetMap (testado só com resposta simulada) e "Usar minha localização" num celular real.
+- No navegador: mudança de regime, desligamento, troca e validação de regra, feriados, telas como gerente e como auditor (cobertos pelos
+  testes da API, não clicados).
+
+### Decisões e adiamentos
+- **Adiado para a 6.3** (quando o funcionário passar a entrar no app): perfis por loja e os perfis DP, Funcionário e Contabilidade.
+  Até lá valem os perfis atuais (administrador, gerente, auditor).
+- **Adiado para a 6.2**: postos de cobertura por faixa de horário (vêm junto com a grade e o validador da escala).
+- CPF e outros documentos não são guardados (mínimo necessário, LGPD); o código da folha é opcional.
+- O fuso `America/Belem` não está na lista; `America/Sao_Paulo` tem o mesmo horário e continua valendo para o Cristal.
+
+## Módulo Escalas e Ponto: PLANEJADO (2026-12-15)
 - Decisões do dono: módulo isolado dentro do MercadoPilot; vale a regra de publicação automática do projeto; CLT até a convenção coletiva;
   validar pela escala adotada (5x2 no Cristal a partir de 16/12/2026); funcionário marca no celular; cadastro no app; coordenadas pelo
   endereço; folha no Domínio; n8n e IA na geração e no acompanhamento (motor e validador decidem, IA explica, n8n automatiza, gestor publica).

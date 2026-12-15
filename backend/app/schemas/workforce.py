@@ -1,0 +1,227 @@
+from datetime import date
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+RequestId = Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")]
+Name = Annotated[str, Field(min_length=1, max_length=200)]
+Minute = Annotated[int, Field(ge=0, le=1439)]
+Regime = Literal["5x2", "6x1"]
+
+
+def _strip(v: str | None) -> str | None:
+    if v is None:
+        return None
+    v = v.strip()
+    if not v:
+        raise ValueError("Campo obrigatório.")
+    return v
+
+
+class Problem(BaseModel):
+    rule: str
+    severity: str
+    message: str
+
+
+# ---------- setores ----------
+
+
+class SectorCreate(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+    _s = field_validator("name")(_strip)
+
+
+class SectorUpdate(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    is_active: bool | None = None
+    _s = field_validator("name")(_strip)
+
+
+class SectorOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: UUID
+    store_id: UUID
+    name: str
+    is_active: bool
+
+
+# ---------- pessoas e vínculos ----------
+
+
+class ContractData(BaseModel):
+    starts_on: date
+    regime: Regime
+    weekly_minutes: Annotated[int, Field(ge=60, le=3600)]
+    daily_break_minutes: Annotated[int, Field(ge=0, le=600)]
+    note: Annotated[str, Field(max_length=300)] | None = None
+
+
+class ContractOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: UUID
+    starts_on: date
+    ends_on: date | None
+    regime: str
+    weekly_minutes: int
+    daily_break_minutes: int
+    note: str | None
+
+
+class EmployeeBase(BaseModel):
+    full_name: Name
+    job_title: Annotated[str, Field(min_length=1, max_length=100)]
+    sector_id: UUID
+    skill_sector_ids: list[UUID] = []
+    payroll_code: Annotated[str, Field(max_length=10, pattern=r"^[0-9A-Za-z]*$")] | None = None
+    _s = field_validator("full_name", "job_title")(_strip)
+
+
+class EmployeeCreate(EmployeeBase):
+    client_request_id: RequestId
+    contract: ContractData
+
+
+class EmployeeUpdate(BaseModel):
+    full_name: Name | None = None
+    job_title: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    sector_id: UUID | None = None
+    skill_sector_ids: list[UUID] | None = None
+    payroll_code: Annotated[str, Field(max_length=10, pattern=r"^[0-9A-Za-z]*$")] | None = None
+    _s = field_validator("full_name", "job_title")(_strip)
+
+
+class Terminate(BaseModel):
+    ends_on: date
+
+
+class SkillOut(BaseModel):
+    id: UUID
+    name: str
+
+
+class EmployeeOut(BaseModel):
+    id: UUID
+    store_id: UUID
+    full_name: str
+    job_title: str
+    sector_id: UUID
+    sector_name: str
+    skills: list[SkillOut]
+    payroll_code: str | None
+    is_active: bool
+    current_contract: ContractOut | None
+    contracts: list[ContractOut] = []
+    warnings: list[Problem] = []
+
+
+# ---------- turnos ----------
+
+
+class ShiftData(BaseModel):
+    code: Annotated[str, Field(min_length=1, max_length=10, pattern=r"^[0-9A-Za-z]+$")]
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+    start_minute: Minute
+    end_minute: Minute
+    break_minutes: Annotated[int, Field(ge=0, le=600)]
+    break_start_minute: Minute | None = None
+    _s = field_validator("name")(_strip)
+
+
+class ShiftUpdate(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    start_minute: Minute | None = None
+    end_minute: Minute | None = None
+    break_minutes: Annotated[int, Field(ge=0, le=600)] | None = None
+    break_start_minute: Minute | None = None
+    is_active: bool | None = None
+    _s = field_validator("name")(_strip)
+
+
+class ShiftCheckOut(BaseModel):
+    span_minutes: int
+    worked_minutes: int
+    crosses_midnight: bool
+    problems: list[Problem]
+
+
+class ShiftOut(BaseModel):
+    id: UUID
+    store_id: UUID
+    code: str
+    name: str
+    start_minute: int
+    end_minute: int
+    break_minutes: int
+    break_start_minute: int | None
+    is_active: bool
+    worked_minutes: int
+    crosses_midnight: bool
+    problems: list[Problem]
+
+
+# ---------- feriados ----------
+
+
+class HolidayCreate(BaseModel):
+    day: date
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+    scope: Literal["nacional", "estadual", "municipal", "outro"]
+    _s = field_validator("name")(_strip)
+
+
+class HolidayOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: UUID
+    store_id: UUID
+    day: date
+    name: str
+    scope: str
+
+
+class NationalLoad(BaseModel):
+    year: Annotated[int, Field(ge=2020, le=2100)]
+
+
+# ---------- regras ----------
+
+
+class RuleCreate(BaseModel):
+    key: str
+    value: Any
+    store_id: UUID | None = None
+    origin: Literal["clt", "lei", "cct", "acordo", "empresa"]
+    reference: Annotated[str, Field(min_length=3, max_length=200)]
+    valid_from: date
+    _s = field_validator("reference")(_strip)
+
+
+class RuleEnd(BaseModel):
+    valid_to: date
+
+
+class RuleOut(BaseModel):
+    id: UUID | None
+    key: str
+    label: str
+    kind: str
+    value: Any
+    default: Any
+    origin: str
+    reference: str
+    severity: str
+    store_id: UUID | None
+    valid_from: date | None
+    valid_to: date | None
+    source: str
+    validated: bool
+
+
+# ---------- loja ----------
+
+
+class GeocodeCandidate(BaseModel):
+    latitude: float
+    longitude: float
+    label: str

@@ -102,6 +102,12 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
   como eventos separados. A reposição só entra apontando um recebimento finalizado.
 - **Nada é escrito no ERP** e nenhum documento fiscal é emitido; a integração depende de homologação.
 
+## O que existe na Etapa 6.1 (Escalas e Ponto: base)
+- Módulo isolado (tabelas `wf_*`, sem depender de estoque ou ERP): setores, equipe, vínculos com vigência (5x2 ou 6x1), turnos, feriados
+  e regras da CLT com vigência e origem. O validador único confere turnos e vínculos; regra obrigatória bloqueia, alerta só avisa.
+- Telas em `/escalas` (turnos, setores e feriados), `/escalas/equipe` e `/escalas/regras`; endereço, CNPJ e localização da loja em Configuração.
+- É controle interno de apoio: não substitui o ponto oficial nem garante conformidade. Detalhes em `docs/MODULO_ESCALAS_PONTO.md`.
+
 ## Suporte: códigos de tela
 - Cada tela tem um código fixo no padrão de suporte SysOrdem (`MPI-INV-02`), definido em `frontend/src/lib/telas.ts`.
   Rota nova sem código faz o teste `telas.test.ts` falhar; códigos nunca mudam nem são reaproveitados.

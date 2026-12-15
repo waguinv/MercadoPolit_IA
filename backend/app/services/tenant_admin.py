@@ -47,11 +47,20 @@ def create_store(db: Session, actor: User, data: StoreCreate) -> Store:
 
 def update_store(db: Session, actor: User, store_id: UUID, data: StoreUpdate) -> Store:
     store = get_store(db, actor.organization_id, store_id)
-    before = store.timezone
-    store.timezone = data.timezone
+    changes = {k: v for k, v in data.model_dump(exclude_unset=True).items()
+               if not (v is None and k in ("timezone", "clock_radius_m"))}
+    # Texto vazio apaga o campo; coordenadas só mudam juntas.
+    changes = {k: (None if v == "" else v) for k, v in changes.items()}
+    if ("latitude" in changes) != ("longitude" in changes):
+        raise ConflictError("Informe latitude e longitude juntas.")
+    details = {}
+    for k, v in changes.items():
+        before = getattr(store, k)
+        setattr(store, k, v)
+        # Sem dados do endereço no registro: só o nome dos campos e o fuso (como antes).
+        details[k] = {"before": before, "after": v} if k == "timezone" else "alterado"
     audit.record(db, action="store.updated", organization_id=actor.organization_id,
-                 actor_user_id=actor.id, entity_type="store", entity_id=store.id,
-                 details={"timezone": {"before": before, "after": data.timezone}})
+                 actor_user_id=actor.id, entity_type="store", entity_id=store.id, details=details)
     db.commit()
     return store
 

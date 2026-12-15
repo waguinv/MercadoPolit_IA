@@ -48,6 +48,7 @@ const ICONS = {
   catalogo: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   loja: "M4 9l2-5h12l2 5M4 9h16v3a2.7 2.7 0 01-5.3 0 2.7 2.7 0 01-5.4 0A2.7 2.7 0 014 12zM5 14v7h14v-7M10 21v-4h4v4",
   usuarios: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 010 7.5M18 15c2.5.5 4 2.5 4 6",
+  escalas: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2",
   cadeado: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2",
 } as const;
 

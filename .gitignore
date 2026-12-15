@@ -19,3 +19,6 @@ backend/mig_check.db
 
 # chave local do modo --erp-real de scripts/dev_local.py
 backend/.dev_real.key
+
+# Cache de compilação do TypeScript
+*.tsbuildinfo

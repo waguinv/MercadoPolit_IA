@@ -97,7 +97,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   if (response.ok) return data as T;
   if (response.status === 401 && !options.anonymous) onAuthExpired();
   // Em 422 do FastAPI `detail` é uma lista técnica; só texto vai para a tela.
-  const detail = typeof data?.detail === "string" ? data.detail : null;
+  const detail = typeof data?.detail === "string" ? data.detail : mensagensNossas(data?.detail);
   // Proxy sem backend responde 5xx sem JSON do FastAPI; para quem usa, é o mesmo que estar fora do ar.
   if (response.status >= 500 && !detail) throw new NetworkError();
   throw new ApiError(response.status, detail ?? FALLBACK[response.status] ?? "Não foi possível concluir a ação.");
@@ -125,4 +125,17 @@ export async function cachedGet<T>(path: string, userId: string): Promise<{ data
     }
     throw error;
   }
+}
+
+/**
+ * Da lista técnica do 422, aproveita só as mensagens escritas pelo próprio sistema em português
+ * (validações nossas chegam como "Value error, CNPJ inválido."). O resto continua como "Dados inválidos.".
+ */
+const PREFIXO = "Value error, ";
+export function mensagensNossas(detail: unknown): string | null {
+  if (!Array.isArray(detail)) return null;
+  const msgs = detail
+    .map((d) => (typeof d?.msg === "string" && d.msg.startsWith(PREFIXO) ? d.msg.slice(PREFIXO.length) : null))
+    .filter((m): m is string => !!m);
+  return msgs.length ? [...new Set(msgs)].join(" ") : null;
 }

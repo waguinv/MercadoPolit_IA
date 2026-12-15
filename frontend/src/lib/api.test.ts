@@ -87,3 +87,12 @@ describe("renovação do login", () => {
     expect(expired).not.toHaveBeenCalled();
   });
 });
+
+describe("mensagens do 422", () => {
+  it("mostra só as validações escritas pelo sistema", async () => {
+    const { mensagensNossas } = await import("./api");
+    expect(mensagensNossas([{ msg: "Value error, CNPJ inválido.", loc: ["body", "cnpj"] }])).toBe("CNPJ inválido.");
+    expect(mensagensNossas([{ msg: "Field required", loc: ["body", "x"] }])).toBeNull();
+    expect(mensagensNossas("texto")).toBeNull();
+  });
+});

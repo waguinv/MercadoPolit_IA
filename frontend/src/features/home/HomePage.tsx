@@ -7,6 +7,7 @@ import { canManage, useAuth, useUser } from "../../lib/auth";
 import { canApprove, type ConsumptionConfig } from "../../lib/consumption";
 import { canApproveLoss } from "../../lib/losses";
 import { canApproveReturn } from "../../lib/returns";
+import { podeVerEscalas } from "../../lib/escalas";
 import type { User } from "../../lib/types";
 
 /** Cada atalho diz, com palavras do dia a dia, o que a pessoa vai fazer. */
@@ -17,6 +18,8 @@ const ATALHOS: { to: string; icon: IconName; titulo: string; texto: string; cor:
   { to: "/perdas", icon: "perda", titulo: "Perdas e avarias", texto: "Produto quebrado, estragado ou vencido", cor: "perda" },
   { to: "/devolucoes", icon: "devolucao", titulo: "Devolver ao fornecedor", texto: "Troca ou devolução de mercadoria", cor: "devolucao" },
 ];
+
+const ATALHO_ESCALAS = { to: "/escalas/equipe", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Pessoas, turnos e regras da CLT", cor: "escalas" };
 
 interface Pendencia {
   to: string;
@@ -129,7 +132,7 @@ export function HomePage() {
       )}
 
       <nav className="atalhos" aria-label="O que fazer">
-        {ATALHOS.map((a) => (
+        {[...ATALHOS, ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : [])].map((a) => (
           <Link key={a.to} to={a.to} className={`atalho atalho--${a.cor}`}>
             <span className="atalho__icone"><Icon name={a.icon} size={30} /></span>
             <span className="atalho__titulo">{a.titulo}</span>

@@ -1,0 +1,182 @@
+"""Rotas do módulo Escalas e Ponto (etapa 6.1). Leitura: admin, gerente e auditor. Escrita: admin e gerente.
+Regras trabalhistas: só o admin cria, valida ou encerra."""
+
+from collections.abc import Callable
+from datetime import date
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+
+from app.api.deps import DbSession, require_roles
+from app.models.user import Role, User
+from app.schemas import workforce as sc
+from app.services import workforce as svc
+from app.services.locations import NotFoundError
+
+router = APIRouter(tags=["workforce"])
+Reader = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.AUDITOR))]
+Writer = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER))]
+Admin = Annotated[User, Depends(require_roles(Role.ADMIN))]
+
+
+def _run(fn: Callable[..., Any], *args: Any) -> Any:
+    try:
+        return fn(*args)
+    except NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except svc.ConflictError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except svc.RuleViolation as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+# ---------- setores ----------
+
+
+@router.get("/stores/{store_id}/workforce/sectors", response_model=list[sc.SectorOut])
+def list_sectors(store_id: UUID, db: DbSession, user: Reader):
+    return _run(svc.list_sectors, db, user, store_id)
+
+
+@router.post("/stores/{store_id}/workforce/sectors", response_model=sc.SectorOut, status_code=201)
+def create_sector(store_id: UUID, body: sc.SectorCreate, db: DbSession, actor: Writer):
+    return _run(svc.create_sector, db, actor, store_id, body)
+
+
+@router.patch("/workforce/sectors/{sector_id}", response_model=sc.SectorOut)
+def update_sector(sector_id: UUID, body: sc.SectorUpdate, db: DbSession, actor: Writer):
+    return _run(svc.update_sector, db, actor, sector_id, body)
+
+
+# ---------- pessoas ----------
+
+
+@router.get("/stores/{store_id}/workforce/employees", response_model=list[sc.EmployeeOut])
+def list_employees(store_id: UUID, db: DbSession, user: Reader, include_inactive: bool = False):
+    emps = _run(svc.list_employees, db, user, store_id, include_inactive)
+    return [svc.employee_view(db, e, with_history=True) for e in emps]
+
+
+@router.post("/stores/{store_id}/workforce/employees", response_model=sc.EmployeeOut)
+def create_employee(
+    store_id: UUID, body: sc.EmployeeCreate, response: Response, db: DbSession, actor: Writer
+):
+    emp, created, warnings = _run(svc.create_employee, db, actor, store_id, body)
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return svc.employee_view(db, emp, with_history=True, warnings=warnings)
+
+
+@router.get("/workforce/employees/{employee_id}", response_model=sc.EmployeeOut)
+def get_employee(employee_id: UUID, db: DbSession, user: Reader):
+    return svc.employee_view(db, _run(svc.get_employee, db, user, employee_id), with_history=True)
+
+
+@router.patch("/workforce/employees/{employee_id}", response_model=sc.EmployeeOut)
+def update_employee(employee_id: UUID, body: sc.EmployeeUpdate, db: DbSession, actor: Writer):
+    return svc.employee_view(db, _run(svc.update_employee, db, actor, employee_id, body), with_history=True)
+
+
+@router.post("/workforce/employees/{employee_id}/contracts", response_model=sc.EmployeeOut, status_code=201)
+def add_contract(employee_id: UUID, body: sc.ContractData, db: DbSession, actor: Writer):
+    emp, warnings = _run(svc.add_contract, db, actor, employee_id, body)
+    return svc.employee_view(db, emp, with_history=True, warnings=warnings)
+
+
+@router.post("/workforce/employees/{employee_id}/terminate", response_model=sc.EmployeeOut)
+def terminate(employee_id: UUID, body: sc.Terminate, db: DbSession, actor: Writer):
+    return svc.employee_view(db, _run(svc.terminate, db, actor, employee_id, body), with_history=True)
+
+
+# ---------- turnos ----------
+
+
+@router.get("/stores/{store_id}/workforce/shifts", response_model=list[sc.ShiftOut])
+def list_shifts(store_id: UUID, db: DbSession, user: Reader):
+    return [svc.shift_view(db, user, s) for s in _run(svc.list_shifts, db, user, store_id)]
+
+
+@router.post("/stores/{store_id}/workforce/shifts/check", response_model=sc.ShiftCheckOut)
+def check_shift(store_id: UUID, body: sc.ShiftData, db: DbSession, user: Reader):
+    """Confere um turno sem gravar, para a tela mostrar o resultado enquanto a pessoa digita."""
+    chk = _run(
+        svc.check_shift,
+        db,
+        user,
+        store_id,
+        body.start_minute,
+        body.end_minute,
+        body.break_minutes,
+        body.break_start_minute,
+    )
+    return sc.ShiftCheckOut(
+        span_minutes=chk.span_minutes,
+        worked_minutes=chk.worked_minutes,
+        crosses_midnight=chk.crosses_midnight,
+        problems=[sc.Problem(rule=p.rule, severity=p.severity, message=p.message) for p in chk.problems],
+    )
+
+
+@router.post("/stores/{store_id}/workforce/shifts", response_model=sc.ShiftOut, status_code=201)
+def create_shift(store_id: UUID, body: sc.ShiftData, db: DbSession, actor: Writer):
+    return svc.shift_view(db, actor, _run(svc.create_shift, db, actor, store_id, body))
+
+
+@router.patch("/workforce/shifts/{shift_id}", response_model=sc.ShiftOut)
+def update_shift(shift_id: UUID, body: sc.ShiftUpdate, db: DbSession, actor: Writer):
+    return svc.shift_view(db, actor, _run(svc.update_shift, db, actor, shift_id, body))
+
+
+# ---------- feriados ----------
+
+
+@router.get("/stores/{store_id}/workforce/holidays", response_model=list[sc.HolidayOut])
+def list_holidays(
+    store_id: UUID, db: DbSession, user: Reader, year: Annotated[int | None, Query(ge=2020, le=2100)] = None
+):
+    return _run(svc.list_holidays, db, user, store_id, year)
+
+
+@router.post("/stores/{store_id}/workforce/holidays", response_model=sc.HolidayOut, status_code=201)
+def create_holiday(store_id: UUID, body: sc.HolidayCreate, db: DbSession, actor: Writer):
+    return _run(svc.create_holiday, db, actor, store_id, body)
+
+
+@router.post("/stores/{store_id}/workforce/holidays/national", response_model=list[sc.HolidayOut])
+def load_national(store_id: UUID, body: sc.NationalLoad, db: DbSession, actor: Writer):
+    return _run(svc.load_national, db, actor, store_id, body.year)
+
+
+@router.delete("/workforce/holidays/{holiday_id}", status_code=204)
+def delete_holiday(holiday_id: UUID, db: DbSession, actor: Writer):
+    _run(svc.delete_holiday, db, actor, holiday_id)
+
+
+# ---------- regras ----------
+
+
+@router.get("/stores/{store_id}/workforce/rules", response_model=list[sc.RuleOut])
+def effective_rules(store_id: UUID, db: DbSession, user: Reader, on: date | None = None):
+    """Valor em vigor de cada regra na data (padrão: hoje na loja): loja > organização > CLT."""
+    rules = _run(svc.effective_rules, db, user, store_id, on)
+    return [svc.rule_out(r) for r in rules.values()]
+
+
+@router.get("/stores/{store_id}/workforce/rules/history", response_model=list[sc.RuleOut])
+def rule_history(store_id: UUID, db: DbSession, user: Reader):
+    return [svc.rule_out(r) for r in _run(svc.rule_history, db, user, store_id)]
+
+
+@router.post("/workforce/rules", response_model=sc.RuleOut, status_code=201)
+def create_rule(body: sc.RuleCreate, db: DbSession, actor: Admin):
+    return svc.rule_out(svc.row_of(_run(svc.create_rule, db, actor, body)))
+
+
+@router.post("/workforce/rules/{rule_id}/validate", response_model=sc.RuleOut)
+def validate_rule(rule_id: UUID, db: DbSession, actor: Admin):
+    return svc.rule_out(svc.row_of(_run(svc.validate_rule, db, actor, rule_id)))
+
+
+@router.post("/workforce/rules/{rule_id}/end", response_model=sc.RuleOut)
+def end_rule(rule_id: UUID, body: sc.RuleEnd, db: DbSession, actor: Admin):
+    return svc.rule_out(svc.row_of(_run(svc.end_rule, db, actor, rule_id, body)))

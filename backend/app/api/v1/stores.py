@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, require_roles
+from app.integrations import geocoding
 from app.models.organization import Store
 from app.models.user import Role, User
 from app.schemas.auth import StoreCreate, StoreOut, StoreUpdate
+from app.schemas.workforce import GeocodeCandidate
 from app.services import tenant_admin as svc
 
 router = APIRouter(prefix="/stores", tags=["stores"])
@@ -30,6 +32,8 @@ def update_store(store_id: UUID, body: StoreUpdate, db: DbSession, actor: AdminU
         return svc.update_store(db, actor, store_id, body)
     except svc.NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except svc.ConflictError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
 @router.get("", response_model=list[StoreOut])
@@ -48,3 +52,22 @@ def get_store(store_id: UUID, db: DbSession, user: CurrentUser) -> Store:
         return svc.get_store(db, user.organization_id, store_id)
     except svc.NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+
+@router.post("/{store_id}/geocode", response_model=list[GeocodeCandidate])
+def geocode_store(store_id: UUID, db: DbSession, actor: AdminUser) -> list[GeocodeCandidate]:
+    """Sugere coordenadas pelo endereço salvo. Não grava: o admin confere e salva com PATCH."""
+    if actor.store_id is not None and actor.store_id != store_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Loja não encontrada.")
+    try:
+        store = svc.get_store(db, actor.organization_id, store_id)
+    except svc.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if not store.city or not (store.street or store.postal_code):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "Salve o endereço (rua ou CEP, e cidade) antes de buscar no mapa.")
+    try:
+        found = geocoding.search(store.street, store.city, store.state, store.postal_code)
+    except geocoding.GeocodingError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    return [GeocodeCandidate(latitude=c.latitude, longitude=c.longitude, label=c.label) for c in found]

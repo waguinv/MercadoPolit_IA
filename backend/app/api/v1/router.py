@@ -12,6 +12,7 @@ from app.api.v1 import (
     stores,
     supplier_returns,
     users,
+    workforce,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -26,3 +27,4 @@ api_router.include_router(receivings.router)
 api_router.include_router(consumptions.router)
 api_router.include_router(losses.router)
 api_router.include_router(supplier_returns.router)
+api_router.include_router(workforce.router)

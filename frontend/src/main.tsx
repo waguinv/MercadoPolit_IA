@@ -19,6 +19,11 @@ import { LossesPage } from "./features/losses/LossesPage";
 import { ReturnPage } from "./features/returns/ReturnPage";
 import { ReturnsPage } from "./features/returns/ReturnsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { EquipePage } from "./features/escalas/EquipePage";
+import { EscalasPage } from "./features/escalas/EscalasPage";
+import { PessoaPage } from "./features/escalas/PessoaPage";
+import { RegrasPage } from "./features/escalas/RegrasPage";
+import { podeVerEscalas } from "./lib/escalas";
 import { AuthProvider, isAdmin, useAuth } from "./lib/auth";
 import "./tokens.css";
 import "./styles.css";
@@ -43,6 +48,10 @@ function App() {
       <Route path="/devolucoes" element={<ReturnsPage />} />
       <Route path="/devolucoes/:returnId" element={<ReturnPage />} />
       <Route path="/conta" element={<AccountPage />} />
+      {podeVerEscalas(user) && <Route path="/escalas" element={<EscalasPage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/equipe" element={<EquipePage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/equipe/:employeeId" element={<PessoaPage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/regras" element={<RegrasPage />} />}
       {isAdmin(user) && <Route path="/configuracao" element={<SettingsPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

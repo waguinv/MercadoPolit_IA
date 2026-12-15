@@ -7,6 +7,7 @@ import { formatDate, ROLE, STORE_TIMEZONES } from "../../lib/format";
 import type { ErpCheck, ErpConnection, ErpConnector, ErpLocation, Location, Role, Store, SyncResult, User } from "../../lib/types";
 
 import { ConsumptionSection } from "./ConsumptionSection";
+import { EnderecoLoja } from "./EnderecoLoja";
 
 /** Executa uma ação e guarda o erro para mostrar na tela. */
 function useAction() {
@@ -294,6 +295,7 @@ function StoreBlock({ store, erpLocations, onChanged }: {
       })} />
       <p className="muted small">Define o dia do recebimento, usado para conferir a validade dos produtos.</p>
       {zoneAction.error && <ErrorBox message={zoneAction.error} />}
+      <EnderecoLoja store={store} onChanged={onChanged} />
       <Loaded state={locations}>
         {(rows) => (
           <ul className="plain card">

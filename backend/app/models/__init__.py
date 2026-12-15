@@ -24,6 +24,15 @@ from app.models.receiving import Receiving, ReceivingItem
 from app.models.refresh_token import RefreshToken
 from app.models.supplier_return import SupplierReturn, SupplierReturnReplacement
 from app.models.user import Role, User
+from app.models.workforce import (
+    WfContract,
+    WfEmployee,
+    WfEmployeeSkill,
+    WfHoliday,
+    WfRule,
+    WfSector,
+    WfShiftTemplate,
+)
 
 __all__ = [
     "SupplierReturn", "SupplierReturnReplacement",
@@ -32,4 +41,5 @@ __all__ = [
     "InventoryErpCheck", "InventoryItem", "InventoryRecount", "InventorySession", "ItemStatus",
     "LoginThrottle", "LossReason", "Organization", "ProductReference", "Receiving", "ReceivingItem",
     "RefreshToken", "Role", "SessionStatus", "StockLocation", "StockLoss", "Store", "UnitReference", "User",
+    "WfContract", "WfEmployee", "WfEmployeeSkill", "WfHoliday", "WfRule", "WfSector", "WfShiftTemplate",
 ]

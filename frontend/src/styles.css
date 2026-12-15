@@ -282,6 +282,10 @@ button.grande { min-height: 60px; font-size: var(--fs-lg); }
   border: 2px solid var(--borda); background: var(--card); color: var(--texto-2); font-size: var(--fs-sm);
 }
 .chip[aria-pressed="true"] { background: var(--so-institucional); border-color: var(--so-institucional); color: var(--so-branco); }
+a.chip { display: inline-flex; align-items: center; text-decoration: none; font-weight: var(--fw-bold); }
+a.chip[aria-current="page"] { background: var(--so-institucional); border-color: var(--so-institucional); color: var(--so-branco); }
+.atalho--escalas { --cor: var(--chart-5); }
+.tom--escalas { --cor: var(--chart-5); }
 
 .vazio {
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); text-align: center;
