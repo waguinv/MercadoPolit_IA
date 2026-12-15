@@ -589,9 +589,13 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
   endereço; folha no Domínio; n8n e IA na geração e no acompanhamento (motor e validador decidem, IA explica, n8n automatiza, gestor publica).
 - Referência de produto adotada como base: `docs/ESCALAS_REFERENCIA_PRODUTO.md` (cobertura por posto e faixa, regras com vigência e severidade,
   revisões imutáveis, marcação ausente vira pendência, indicadores com fórmula, testes de aceitação).
-- **Escala provisória 16/12/2026 a 05/01/2027 (planilha, fora do repositório): verificado** — OR-Tools com resultado ótimo; validador
-  independente com 195 conferências e nenhuma falha; 518 fórmulas recalculadas no Excel sem erro.
-  **NÃO verificado:** pessoas reais, histórico de folgas antes de 16/12, quem opera caixa, cláusulas da CCT e acordo de feriados.
+- Respostas do dono (2026-12-15): 14 pessoas por função (7 caixa, 5 padaria, 1 administrativo, 1 reposição); sem convenção, seguir a CLT;
+  n8n já roda na VPS.
+- **Escala provisória 16/12/2026 a 05/01/2027 com as pessoas reais (planilha, fora do repositório): verificado** — OR-Tools (solução válida,
+  sem prova de ótimo em 120 s); validador independente com 522 conferências e nenhuma falha; 560 fórmulas recalculadas no Excel sem erro
+  (o Excel não salvou por licença expirada; o arquivo recalcula ao abrir). 10 ou 11 pessoas por dia e 6 por domingo.
+  **NÃO verificado:** histórico de folgas e do domingo 13/12, carga de cada contrato (presumido 44h), horário da padaria e do administrativo,
+  se a CCT de Marabá alcança a loja.
 - É controle interno: não substitui o registro de ponto oficial (Portaria MTP 671/2021).
 
 ## Módulo Contabilidade: PLANEJADO (2026-12-15), nada implementado

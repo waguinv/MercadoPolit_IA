@@ -22,14 +22,15 @@ As decisões da seção 2 prevalecem sobre a referência. As regras gerais do pr
 | Período 16 a 31/12/2026 | **Escala provisória em planilha** (simulação), gerada pelo motor e conferida pelo validador; o sistema entra depois |
 | Marcações | O funcionário marca no próprio celular, pelo app |
 | Cadastro de pessoas | Feito na ferramenta |
-| Regras | **CLT** até chegar a convenção coletiva; a CCT de Marabá vale só para o Cristal, como regra da unidade, depois de confirmada pelo DP |
+| Regras | **CLT**. O dono informou que não há convenção ou acordo aplicável (2026-12-15). Consequências: trabalho em feriado no comércio fica bloqueado (Lei 10.101, art. 6º-A); rodízio de domingos alternados (CLT art. 386) aplicado a todos por precaução, já que o cadastro não tem sexo e o sistema não deduz pelo nome. O limite de 21h em 24 e 31/12 foi mantido por cautela até o contador confirmar |
 | Escala a validar agora | **5x2** (o Cristal muda de 6x1 para 5x2 em 16/12/2026). Suportar 5x2 e 6x1 desde o início, com vigência por vínculo |
 | Coordenadas da loja | A partir do endereço da loja |
 | Folha da contabilidade | **Domínio**, pelo módulo Contabilidade (`docs/MODULO_CONTABILIDADE.md`) |
-| Automação e IA | **n8n e IA** na geração e no acompanhamento das escalas, com o desenho da seção 9 |
+| Automação e IA | **n8n e IA** na geração e no acompanhamento das escalas, com o desenho da seção 9. **O n8n já roda na VPS** (informado em 2026-12-15) |
 
 ## 3. Piloto (configuração da unidade, não do produto)
-Cristal Supermercados, Marabá/PA, fuso America/Belem; 14 funcionários informados; atendimento das 06h às 22h todos os dias, sujeito a exceções;
+Cristal Supermercados, Marabá/PA, fuso America/Belem; 14 funcionários informados (7 operadores de caixa, 5 atendentes de padaria,
+1 assistente administrativo, 1 repositor; nomes só no cadastro e na planilha, nunca no repositório); atendimento das 06h às 22h todos os dias, sujeito a exceções;
 2 caixas físicos; mudança de 6x1 para 5x2 em 16/12/2026; problema prioritário: atrasos e faltas; cenário de teste: 16/12/2026 a 31/01/2027.
 Uma empresa nova começa **sem** esses valores. Horário comercial não autoriza trabalho em feriado. Dois caixas físicos não significam
 dois operadores o dia todo.
@@ -137,8 +138,8 @@ Regras do desenho:
 - A chave da API da IA e as credenciais do n8n ficam só no servidor (arquivo de segredos ou cifradas no banco), nunca no Git ou no chat.
 - Sem n8n ou sem IA, o módulo funciona inteiro pelas telas: eles aceleram, não são obrigatórios.
 
-Depende de decisão do dono antes da etapa 6.4: se já existe n8n (próprio ou nuvem) ou se ele entra como novo contêiner no servidor (mudança no
-servidor e na stack, exige autorização); qual canal de aviso (WhatsApp exige conta comercial e provedor, com custo); conta e limite de gasto da API da IA.
+O n8n **já roda na VPS** (informado em 2026-12-15). Antes da etapa 6.4 falta: confirmar se é a mesma VPS do MercadoPilot e como ele chega
+à API (rede interna ou HTTPS); qual canal de aviso (WhatsApp exige conta comercial e provedor, com custo); conta e limite de gasto da API da IA.
 
 ## 10. Etapas (uma migração por etapa, a partir de `0013`; códigos de tela novos)
 | Etapa | Entrega | Telas |
@@ -162,16 +163,20 @@ substituição que deixa outro setor abaixo do mínimo é recusada com o impacto
 corrigida preserva a revisão anterior e o mural omite dados privados.
 
 ## 11. Escala provisória de 16/12/2026 a 05/01/2027 (fora do sistema)
-Gerada em 2026-12-15 com OR-Tools (resultado ótimo) e conferida por validador independente (195 conferências, nenhuma falha); planilha recalculada
-no Excel sem erro de fórmula. Pessoas fictícias P01–P14, todas com 44h; turnos A 06:00–15:48, I 09:00–18:48, F 12:12–22:00 e F21 11:12–21:00
-(24 e 31/12), todos com 60 min de intervalo; ciclo de quarta a terça; mínimo de 4 pessoas na abertura e 4 no fechamento.
-O arquivo fica fora do repositório (vai receber nomes reais). Premissas a confirmar estão na aba "Pendências" da planilha.
+Gerada em 2026-12-15 com OR-Tools e as 14 pessoas reais por setor (caixa, padaria, administrativo, reposição); conferida por validador
+independente (522 conferências, nenhuma falha); 560 fórmulas recalculadas no Excel sem erro. Regras: 5x2 em ciclo de quarta a terça, 44h
+(528 min/dia), no máximo 6 dias seguidos, 11h entre jornadas, domingos de folga alternados, feriados sem escala, saída até 21h em 24 e 31/12;
+mínimos: caixa 2 na abertura e 2 no fechamento (domingo 1 em cada turno), padaria 1 na abertura e 1 no fechamento. Resultado: 10 ou 11 pessoas
+em todos os dias, sábado incluído, e 6 em todos os domingos. O motor achou solução válida, mas não provou que é a melhor (limite de 120 s).
+A planilha fica **fora do repositório** porque tem nomes reais. Premissas a confirmar na aba "Pendências".
 
 ## 12. Em aberto
-1. Convenção coletiva: confirmar cláusulas 28 e 30 da CCT PA000516/2025 e o acordo de feriados (Natal e Ano-Novo) com o DP ou o contador.
-2. Se a gerência está entre os 14; quem opera caixa; histórico de folgas e domingos antes de 16/12.
+1. O dono informou que não há convenção aplicável. A referência cita a CCT PA000516/2025 de Marabá; o contador deve confirmar se ela
+   alcança a loja (convenção da categoria vale mesmo sem a empresa assinar). Até lá: feriado bloqueado e 21h em 24 e 31/12 por cautela.
+2. Gerência fora dos 14? Histórico de folgas e do domingo 13/12 antes de 16/12; carga de cada contrato (presumido 44h);
+   horário da padaria (o pão precisa estar pronto às 06h?) e do administrativo.
 3. Demanda real por posto e faixa (o mínimo 4/1/4 da planilha é premissa).
 4. Regra do art. 386 (mulheres): ligar ou não.
 5. Endereço e CNPJ de cada loja.
-6. n8n: já existe? Onde roda? Canal de aviso? Conta da API de IA? (antes da 6.4)
+6. n8n (já na VPS): mesma VPS do MercadoPilot? Canal de aviso? Conta da API de IA? (antes da 6.4)
 7. Materiais do Domínio: `docs/MODULO_CONTABILIDADE.md`, seção 6.
