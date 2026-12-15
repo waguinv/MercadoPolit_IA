@@ -359,3 +359,47 @@ button.pequeno.danger-text { border-color: color-mix(in srgb, var(--negativo) 40
   .atalho:last-child:nth-child(odd) { grid-column: auto; min-height: 158px; display: flex; }
 }
 .item--linha { flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* ---------- grade da escala (ESC-04): pessoas nas linhas, dias nas colunas; rola para o lado no celular */
+.grade-resumo { flex-direction: row; gap: var(--sp-2); padding: var(--sp-3); }
+.grade-resumo__item { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2); border-radius: var(--r-btn); background: var(--bg); min-width: 0; }
+.grade-resumo__item strong { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; color: var(--texto); }
+.grade-resumo__item span { font-size: var(--fs-xs); color: var(--texto-2); line-height: 1.25; }
+.grade-resumo__item.ruim strong { color: var(--negativo); }
+.grade-resumo__item.atencao { background: var(--alerta-bg); }
+.grade-resumo__item.atencao strong { color: var(--alerta); }
+.grade-resumo__item.bom strong { color: var(--ok); }
+
+.grade-rolagem { overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); -webkit-overflow-scrolling: touch; }
+.grade { border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); background: var(--card); border: 1px solid var(--borda); border-radius: var(--r-btn); }
+.grade th, .grade td { padding: 2px; text-align: center; border-bottom: 1px solid var(--borda); }
+.grade thead th { padding: var(--sp-1) 2px; font-weight: var(--fw-regular); color: var(--texto-2); line-height: 1.15; vertical-align: bottom; }
+.grade thead th span, .grade thead th strong { display: block; }
+.grade thead th strong { color: var(--texto); font-size: var(--fs-md); }
+.grade__marca { font-size: 10px; color: var(--alerta); }
+.grade th.grade__feriado strong { color: var(--alerta); }
+.grade .grade__dom { background: var(--bg); }
+.grade .grade__pessoa {
+  position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; min-width: 118px; max-width: 132px;
+  padding: var(--sp-1) var(--sp-2); border-right: 1px solid var(--borda); font-weight: var(--fw-bold); color: var(--so-institucional);
+}
+.grade .grade__pessoa span { display: block; font-size: var(--fs-sm); line-height: 1.2; }
+.grade .grade__pessoa small { display: block; font-weight: var(--fw-regular); color: var(--texto-2); font-size: var(--fs-xs); }
+.grade__saldo { min-width: 84px; padding: var(--sp-1) var(--sp-2) !important; text-align: left !important; }
+.grade__saldo strong { display: block; font-variant-numeric: tabular-nums; }
+.grade__saldo small { display: block; color: var(--texto-2); font-size: var(--fs-xs); white-space: nowrap; }
+.celula {
+  width: 44px; min-height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--borda); background: var(--card);
+  font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--so-institucional); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1;
+}
+.celula small { font-size: 9px; font-weight: var(--fw-regular); color: var(--texto-2); margin-top: 2px; }
+.celula--turno { background: color-mix(in srgb, var(--so-verde) 18%, var(--card)); border-color: color-mix(in srgb, var(--so-verde) 45%, var(--card)); }
+.celula--folga { background: var(--bg); color: var(--texto-2); }
+.celula--vazia { color: var(--texto-3); border-style: dashed; }
+.celula--alerta { box-shadow: inset 0 0 0 2px var(--alerta); }
+.celula--obrigatoria { box-shadow: inset 0 0 0 2px var(--negativo); color: var(--negativo); }
+.grade__cobertura td { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.grade__cobertura td.falta { color: var(--alerta); background: var(--alerta-bg); font-weight: var(--fw-bold); }
+.grade__cobertura td.ok { color: var(--ok); }
+.grade-detalhe { border: 2px solid var(--so-verde); }

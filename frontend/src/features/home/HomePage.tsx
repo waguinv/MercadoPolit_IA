@@ -19,7 +19,7 @@ const ATALHOS: { to: string; icon: IconName; titulo: string; texto: string; cor:
   { to: "/devolucoes", icon: "devolucao", titulo: "Devolver ao fornecedor", texto: "Troca ou devolução de mercadoria", cor: "devolucao" },
 ];
 
-const ATALHO_ESCALAS = { to: "/escalas/equipe", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Pessoas, turnos e regras da CLT", cor: "escalas" };
+const ATALHO_ESCALAS = { to: "/escalas/periodos", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Grade, turnos e regras da CLT", cor: "escalas" };
 
 interface Pendencia {
   to: string;

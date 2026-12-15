@@ -80,9 +80,10 @@ export function useAcao() {
 }
 
 /** Navegação entre as telas do módulo. */
-export function AbasEscalas({ atual }: { atual: "base" | "equipe" | "regras" }) {
+export function AbasEscalas({ atual }: { atual: "escalas" | "base" | "equipe" | "regras" }) {
   const abas = [
-    { id: "base", to: "/escalas", label: "Turnos e feriados" },
+    { id: "escalas", to: "/escalas/periodos", label: "Escalas" },
+    { id: "base", to: "/escalas", label: "Turnos e calendário" },
     { id: "equipe", to: "/escalas/equipe", label: "Equipe" },
     { id: "regras", to: "/escalas/regras", label: "Regras" },
   ];

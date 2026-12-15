@@ -21,6 +21,8 @@ import { ReturnsPage } from "./features/returns/ReturnsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { EquipePage } from "./features/escalas/EquipePage";
 import { EscalasPage } from "./features/escalas/EscalasPage";
+import { GradePage } from "./features/escalas/GradePage";
+import { PeriodosPage } from "./features/escalas/PeriodosPage";
 import { PessoaPage } from "./features/escalas/PessoaPage";
 import { RegrasPage } from "./features/escalas/RegrasPage";
 import { podeVerEscalas } from "./lib/escalas";
@@ -49,6 +51,8 @@ function App() {
       <Route path="/devolucoes/:returnId" element={<ReturnPage />} />
       <Route path="/conta" element={<AccountPage />} />
       {podeVerEscalas(user) && <Route path="/escalas" element={<EscalasPage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/periodos" element={<PeriodosPage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/periodos/:scheduleId" element={<GradePage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe" element={<EquipePage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe/:employeeId" element={<PessoaPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/regras" element={<RegrasPage />} />}

@@ -12,6 +12,7 @@ from app.api.deps import DbSession, require_roles
 from app.models.user import Role, User
 from app.schemas import workforce as sc
 from app.services import workforce as svc
+from app.services import workforce_schedule as sched
 from app.services.locations import NotFoundError
 
 router = APIRouter(tags=["workforce"])
@@ -180,3 +181,67 @@ def validate_rule(rule_id: UUID, db: DbSession, actor: Admin):
 @router.post("/workforce/rules/{rule_id}/end", response_model=sc.RuleOut)
 def end_rule(rule_id: UUID, body: sc.RuleEnd, db: DbSession, actor: Admin):
     return svc.rule_out(svc.row_of(_run(svc.end_rule, db, actor, rule_id, body)))
+
+
+# ---------- etapa 6.2: cobertura mínima, horário máximo em datas e grade ----------
+
+
+@router.get("/stores/{store_id}/workforce/demands", response_model=list[sc.DemandOut])
+def list_demands(store_id: UUID, db: DbSession, user: Reader):
+    return _run(sched.list_demands, db, user, store_id)
+
+
+@router.post("/stores/{store_id}/workforce/demands", response_model=sc.DemandOut, status_code=201)
+def create_demand(store_id: UUID, body: sc.DemandData, db: DbSession, actor: Writer):
+    return _run(sched.create_demand, db, actor, store_id, body)
+
+
+@router.patch("/workforce/demands/{demand_id}", response_model=sc.DemandOut)
+def update_demand(demand_id: UUID, body: sc.DemandUpdate, db: DbSession, actor: Writer):
+    return _run(sched.update_demand, db, actor, demand_id, body)
+
+
+@router.delete("/workforce/demands/{demand_id}", status_code=204)
+def delete_demand(demand_id: UUID, db: DbSession, actor: Writer):
+    _run(sched.delete_demand, db, actor, demand_id)
+
+
+@router.get("/stores/{store_id}/workforce/day-limits", response_model=list[sc.DayLimitOut])
+def list_day_limits(store_id: UUID, db: DbSession, user: Reader):
+    return _run(sched.list_day_limits, db, user, store_id)
+
+
+@router.post("/stores/{store_id}/workforce/day-limits", response_model=sc.DayLimitOut, status_code=201)
+def create_day_limit(store_id: UUID, body: sc.DayLimitCreate, db: DbSession, actor: Writer):
+    return _run(sched.create_day_limit, db, actor, store_id, body)
+
+
+@router.delete("/workforce/day-limits/{limit_id}", status_code=204)
+def delete_day_limit(limit_id: UUID, db: DbSession, actor: Writer):
+    _run(sched.delete_day_limit, db, actor, limit_id)
+
+
+@router.get("/stores/{store_id}/workforce/schedules", response_model=list[sc.ScheduleOut])
+def list_schedules(store_id: UUID, db: DbSession, user: Reader):
+    return _run(sched.list_schedules, db, user, store_id)
+
+
+@router.post("/stores/{store_id}/workforce/schedules", response_model=sc.ScheduleOut)
+def create_schedule(
+    store_id: UUID, body: sc.ScheduleCreate, response: Response, db: DbSession, actor: Writer
+):
+    s, created = _run(sched.create_schedule, db, actor, store_id, body)
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return s
+
+
+@router.get("/workforce/schedules/{schedule_id}", response_model=sc.GridOut)
+def get_grid(schedule_id: UUID, db: DbSession, user: Reader):
+    """Grade completa com o relatório do validador (conflitos, lacunas de cobertura e saldo por pessoa)."""
+    return _run(sched.grid, db, user, schedule_id)
+
+
+@router.put("/workforce/schedules/{schedule_id}/cells", response_model=sc.GridOut)
+def update_cells(schedule_id: UUID, body: sc.CellsUpdate, db: DbSession, actor: Writer):
+    _run(sched.update_cells, db, actor, schedule_id, body)
+    return _run(sched.grid, db, actor, schedule_id)

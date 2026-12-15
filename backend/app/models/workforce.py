@@ -129,3 +129,84 @@ class WfRule(IdMixin, TimestampMixin, Base):
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
     validated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# ---------- etapa 6.2: cobertura, exceções de calendário e escala em rascunho ----------
+
+
+class WfDemand(IdMixin, TimestampMixin, Base):
+    """Cobertura mínima de um setor numa faixa de horário.
+
+    `weekdays` é uma máscara de dias da semana (bit 0 = segunda ... bit 6 = domingo). Com `on_date`, a linha
+    vale só naquela data e substitui, para o setor, as linhas por dia da semana.
+    Faixa dentro do dia: end_minute > start_minute
+    (1440 = meia-noite do fim do dia).
+    """
+
+    __tablename__ = "wf_demands"
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    sector_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_sectors.id"), index=True)
+    weekdays: Mapped[int] = mapped_column(Integer, default=127)
+    on_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    start_minute: Mapped[int] = mapped_column(Integer)
+    end_minute: Mapped[int] = mapped_column(Integer)
+    min_people: Mapped[int] = mapped_column(Integer)
+
+
+class WfDayLimit(IdMixin, TimestampMixin, Base):
+    """Exceção de calendário: horário máximo de saída numa data (ex.: 24 e 31/12), com a fonte."""
+
+    __tablename__ = "wf_day_limits"
+    __table_args__ = (UniqueConstraint("store_id", "day", name="uq_wf_day_limit_store_day"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    latest_end_minute: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(200))
+
+
+class WfSchedule(IdMixin, TimestampMixin, Base):
+    """Escala de um período da loja. Nesta etapa só existe rascunho; `version` detecta edição concorrente."""
+
+    __tablename__ = "wf_schedules"
+    __table_args__ = (UniqueConstraint("organization_id", "client_request_id", name="uq_wf_schedule_idem"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    starts_on: Mapped[date] = mapped_column(Date)
+    ends_on: Mapped[date] = mapped_column(Date)  # inclusive
+    week_start: Mapped[int] = mapped_column(Integer)  # 0 = segunda ... 6 = domingo
+    status: Mapped[str] = mapped_column(String(20), default="rascunho")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    client_request_id: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+
+
+class WfAssignment(IdMixin, TimestampMixin, Base):
+    """Célula da grade: turno ou folga de uma pessoa num dia.
+
+    Horários copiados do turno modelo na hora da escolha,
+    para a escala não mudar se o modelo mudar depois."""
+
+    __tablename__ = "wf_assignments"
+    __table_args__ = (UniqueConstraint("schedule_id", "employee_id", "day", name="uq_wf_assignment_cell"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    schedule_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_schedules.id"), index=True)
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(10))  # turno | folga
+    shift_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("wf_shift_templates.id"), nullable=True
+    )
+    shift_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    sector_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("wf_sectors.id"), nullable=True)
+    start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    end_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    break_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    break_start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))

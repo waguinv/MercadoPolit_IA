@@ -85,3 +85,61 @@ export function resumoVinculo(p: Pick<Pessoa, "current_contract" | "contracts">)
 const CHAVE_LOJA = "mp.escalas.loja";
 export const lojaGuardada = () => localStorage.getItem(CHAVE_LOJA);
 export const guardarLoja = (id: string) => localStorage.setItem(CHAVE_LOJA, id);
+
+// ---------- etapa 6.2: cobertura, datas com horário máximo e grade ----------
+
+export interface Faixa {
+  id: string; store_id: string; sector_id: string; weekdays: number; on_date: string | null;
+  start_minute: number; end_minute: number; min_people: number;
+}
+export interface LimiteData { id: string; store_id: string; day: string; latest_end_minute: number; reason: string }
+export interface Escala {
+  id: string; store_id: string; starts_on: string; ends_on: string; week_start: number; status: string; version: number;
+  note: string | null;
+}
+export interface Celula {
+  employee_id: string; day: string; kind: "turno" | "folga"; shift_code: string | null; sector_id: string | null;
+  start_minute: number | null; end_minute: number | null; break_minutes: number | null; break_start_minute: number | null;
+}
+export interface Conflito {
+  rule: string; severity: string; message: string; employee_id: string | null; day: string | null; sector_id: string | null;
+}
+export interface Lacuna {
+  sector_id: string; day: string; start_minute: number; end_minute: number; required: number; scheduled: number; minutes: number;
+}
+export interface Grade {
+  schedule: Escala;
+  days: { day: string; weekday: number; holiday: string | null; latest_end_minute: number | null }[];
+  people: { id: string; full_name: string; job_title: string; sector_id: string; skill_sector_ids: string[]; regime: string | null; weekly_minutes: number | null }[];
+  sectors: Setor[];
+  shifts: Turno[];
+  cells: Celula[];
+  report: {
+    issues: Conflito[]; gaps: Lacuna[];
+    coverage: { sector_id: string; required_minutes: number; covered_minutes: number; percent: number | null }[];
+    summaries: { employee_id: string; worked_days: number; off_days: number; empty_days: number; worked_minutes: number; sundays_worked: number; sundays_off: number }[];
+    notes: string[]; blocking: number;
+  };
+}
+export interface MudancaCelula { employee_id: string; day: string; kind: "turno" | "folga" | "vazio"; shift_id?: string; sector_id?: string }
+
+/** 0 = segunda ... 6 = domingo, como no servidor. */
+export const DIA_CURTO = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+export const DIA_LONGO = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+
+/** Máscara de dias (bit 0 = segunda) em texto: 127 → "todos os dias"; 31 → "seg a sex". */
+export function diasDaMascara(mask: number): string {
+  if (mask === 127) return "todos os dias";
+  if (mask === 31) return "seg a sex";
+  if (mask === 96) return "sáb e dom";
+  return DIA_CURTO.filter((_, i) => mask & (1 << i)).join(", ") || "nenhum dia";
+}
+
+/** Fim de faixa: 1440 é meia-noite do fim do dia. */
+export const hhmmFim = (min: number) => (min === 1440 ? "24:00" : hhmm(min));
+
+/** "dd/mm" de uma data ISO. */
+export const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** Chave de célula. */
+export const chave = (empId: string, dia: string) => `${empId}|${dia}`;

@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+
+import { ErrorBox, FilterChips, Loading, Secao, Shell } from "../../components/ui";
+import { api, ApiError, errorMessage } from "../../lib/api";
+import { useUser } from "../../lib/auth";
+import {
+  chave, dataBR, DIA_CURTO, DIA_LONGO, diaMes, duracao, hhmm, hhmmFim, podeEditarEscalas,
+  type Celula, type Conflito, type Grade, type MudancaCelula,
+} from "../../lib/escalas";
+
+import { AbasEscalas } from "./comum";
+
+/**
+ * Carrega a grade e grava as mudanças em fila: cada toque muda a tela na hora e as mudanças seguem juntas para o
+ * servidor com a versão atual. Se outra pessoa salvou antes, a grade é recarregada e o aviso aparece.
+ */
+function useGrade(id: string) {
+  const [grade, setGrade] = useState<Grade | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const fila = useRef<MudancaCelula[]>([]);
+  const versao = useRef(0);
+  const ativo = useRef(false);
+
+  const carregar = useCallback(async () => {
+    const g = await api<Grade>(`/workforce/schedules/${id}`);
+    versao.current = g.schedule.version;
+    setGrade(g);
+  }, [id]);
+
+  useEffect(() => { carregar().catch((e) => setErro(errorMessage(e))); }, [carregar]);
+
+  const enviar = useCallback(async () => {
+    if (ativo.current) return;
+    ativo.current = true;
+    setSalvando(true);
+    try {
+      while (fila.current.length > 0) {
+        const lote = fila.current;
+        fila.current = [];
+        const g = await api<Grade>(`/workforce/schedules/${id}/cells`, {
+          method: "PUT", body: { version: versao.current, changes: lote },
+        });
+        versao.current = g.schedule.version;
+        if (fila.current.length === 0) setGrade(g);
+      }
+      setErro(null);
+    } catch (e) {
+      fila.current = [];
+      setErro(e instanceof ApiError && e.status === 409 ? e.message : `Não foi possível salvar: ${errorMessage(e)} A grade foi recarregada.`);
+      await carregar().catch(() => undefined);
+    } finally {
+      ativo.current = false;
+      setSalvando(false);
+    }
+  }, [id, carregar]);
+
+  const mudar = useCallback((lista: MudancaCelula[]) => {
+    setGrade((g) => (g ? aplicarLocal(g, lista) : g));
+    fila.current.push(...lista);
+    void enviar();
+  }, [enviar]);
+
+  return { grade, erro, salvando, mudar, recarregar: carregar };
+}
+
+/** Mostra a mudança na hora, antes da resposta do servidor (o relatório chega com a resposta). */
+function aplicarLocal(g: Grade, lista: MudancaCelula[]): Grade {
+  const cels = new Map(g.cells.map((c) => [chave(c.employee_id, c.day), c]));
+  for (const m of lista) {
+    const k = chave(m.employee_id, m.day);
+    if (m.kind === "vazio") { cels.delete(k); continue; }
+    const t = g.shifts.find((s) => s.id === m.shift_id);
+    cels.set(k, {
+      employee_id: m.employee_id, day: m.day, kind: m.kind, shift_code: m.kind === "turno" ? t?.code ?? "?" : null,
+      sector_id: m.sector_id ?? null, start_minute: t?.start_minute ?? null, end_minute: t?.end_minute ?? null,
+      break_minutes: t?.break_minutes ?? null, break_start_minute: t?.break_start_minute ?? null,
+    });
+  }
+  return { ...g, cells: [...cels.values()] };
+}
+
+type Pincel = { tipo: "escolher" } | { tipo: "turno"; shiftId: string } | { tipo: "folga" } | { tipo: "vazio" };
+
+/** ESC-04: grade da escala. */
+export function GradePage() {
+  const { scheduleId } = useParams();
+  const user = useUser();
+  const { grade, erro, salvando, mudar, recarregar } = useGrade(scheduleId!);
+  const [pincel, setPincel] = useState<Pincel>({ tipo: "escolher" });
+  const [setorFiltro, setSetorFiltro] = useState("");
+  const [aberta, setAberta] = useState<{ emp: string; dia: string } | null>(null);
+  const editar = podeEditarEscalas(user) && grade?.schedule.status === "rascunho";
+
+  const titulo = grade ? `${dataBR(grade.schedule.starts_on)} a ${dataBR(grade.schedule.ends_on)}` : "Escala";
+  return (
+    <Shell title={titulo} subtitle={grade ? `Rascunho · versão ${grade.schedule.version}${salvando ? " · salvando…" : ""}` : undefined}
+      back="/escalas/periodos" icon="escalas">
+      <AbasEscalas atual="escalas" />
+      {erro && <ErrorBox message={erro} retry={recarregar} />}
+      {!grade ? (!erro && <Loading />) : (
+        <>
+          <Resumo grade={grade} />
+          {editar && <Paleta grade={grade} pincel={pincel} mudarPincel={setPincel} />}
+          {grade.sectors.length > 1 && (
+            <FilterChips value={setorFiltro} onChange={setSetorFiltro}
+              options={[{ value: "", label: "Todos os setores" }, ...grade.sectors.map((s) => ({ value: s.id, label: s.name }))]} />
+          )}
+          <Tabela grade={grade} setor={setorFiltro} aoTocar={(emp, dia) => {
+            if (!editar || pincel.tipo === "escolher") { setAberta({ emp, dia }); return; }
+            const pessoa = grade.people.find((p) => p.id === emp)!;
+            if (pincel.tipo === "turno") mudar([{ employee_id: emp, day: dia, kind: "turno", shift_id: pincel.shiftId, sector_id: pessoa.sector_id }]);
+            else mudar([{ employee_id: emp, day: dia, kind: pincel.tipo }]);
+          }} />
+          {aberta && (
+            <Detalhe grade={grade} emp={aberta.emp} dia={aberta.dia} editar={editar} aoFechar={() => setAberta(null)}
+              aoMudar={(m) => { mudar([m]); setAberta(null); }} />
+          )}
+          <Relatorio grade={grade} />
+        </>
+      )}
+    </Shell>
+  );
+}
+
+function Resumo({ grade }: { grade: Grade }) {
+  const r = grade.report;
+  const alertas = r.issues.length - r.blocking;
+  const exigido = r.coverage.reduce((s, c) => s + c.required_minutes, 0);
+  const coberto = r.coverage.reduce((s, c) => s + c.covered_minutes, 0);
+  return (
+    <section className="card grade-resumo" aria-live="polite">
+      <div className={r.blocking ? "grade-resumo__item ruim" : "grade-resumo__item bom"}>
+        <strong>{r.blocking}</strong><span>{r.blocking === 1 ? "conflito que bloqueia" : "conflitos que bloqueiam"}</span>
+      </div>
+      <div className={alertas ? "grade-resumo__item atencao" : "grade-resumo__item bom"}>
+        <strong>{alertas}</strong><span>{alertas === 1 ? "alerta" : "alertas"}</span>
+      </div>
+      <div className={exigido === 0 ? "grade-resumo__item" : coberto < exigido ? "grade-resumo__item atencao" : "grade-resumo__item bom"}>
+        <strong>{exigido === 0 ? "—" : `${Math.floor((1000 * coberto) / exigido) / 10}%`}</strong>
+        <span>{exigido === 0 ? "cobertura sem mínimo cadastrado" : "da cobertura mínima"}</span>
+      </div>
+    </section>
+  );
+}
+
+function Paleta({ grade, pincel, mudarPincel }: { grade: Grade; pincel: Pincel; mudarPincel: (p: Pincel) => void }) {
+  const igual = (p: Pincel) => JSON.stringify(p) === JSON.stringify(pincel);
+  const opcoes: { p: Pincel; label: string; title: string }[] = [
+    { p: { tipo: "escolher" }, label: "Ver e escolher", title: "Toque numa célula para ver os detalhes e escolher" },
+    ...grade.shifts.filter((t) => t.is_active).map((t) => ({
+      p: { tipo: "turno", shiftId: t.id } as Pincel, label: t.code,
+      title: `${t.name}: ${hhmm(t.start_minute)} às ${hhmm(t.end_minute)}`,
+    })),
+    { p: { tipo: "folga" }, label: "Folga", title: "Marcar folga" },
+    { p: { tipo: "vazio" }, label: "Limpar", title: "Deixar sem definição" },
+  ];
+  return (
+    <section className="card stack-tight">
+      <span className="small muted">
+        {pincel.tipo === "escolher" ? "Toque numa célula para ver o dia e escolher o turno."
+          : "Cada toque numa célula aplica a opção escolhida. Volte para Ver e escolher para conferir um dia."}
+      </span>
+      <div className="chips" role="group" aria-label="Preencher com">
+        {opcoes.map((o) => (
+          <button key={o.label} type="button" className="chip" title={o.title} aria-label={o.title === o.label ? undefined : `${o.label}: ${o.title}`} aria-pressed={igual(o.p)} onClick={() => mudarPincel(o.p)}>{o.label}</button>
+        ))}
+      </div>
+      <span className="small muted">
+        {grade.shifts.filter((t) => t.is_active).map((t) => `${t.code} = ${hhmm(t.start_minute)}–${hhmm(t.end_minute)}`).join(" · ")}
+        {" · F = folga · · = sem definição"}
+      </span>
+    </section>
+  );
+}
+
+function Tabela({ grade, setor, aoTocar }: { grade: Grade; setor: string; aoTocar: (emp: string, dia: string) => void }) {
+  const cels = useMemo(() => new Map(grade.cells.map((c) => [chave(c.employee_id, c.day), c])), [grade.cells]);
+  const marcas = useMemo(() => {
+    const m = new Map<string, "obrigatoria" | "alerta">();
+    for (const i of grade.report.issues) {
+      if (!i.employee_id || !i.day) continue;
+      const k = chave(i.employee_id, i.day);
+      if (i.severity === "obrigatoria" || !m.has(k)) m.set(k, i.severity === "obrigatoria" ? "obrigatoria" : "alerta");
+    }
+    return m;
+  }, [grade.report.issues]);
+  const resumo = new Map(grade.report.summaries.map((s) => [s.employee_id, s]));
+  const pessoas = grade.people.filter((p) => !setor || p.sector_id === setor || p.skill_sector_ids.includes(setor));
+  const setores = grade.sectors.filter((s) => !setor || s.id === setor);
+  const faltaPorDia = (sectorId: string, dia: string) =>
+    grade.report.gaps.filter((g) => g.sector_id === sectorId && g.day === dia).reduce((s, g) => s + g.minutes, 0);
+  const temCobertura = (sectorId: string) => grade.report.coverage.some((c) => c.sector_id === sectorId);
+  const nomeSetor = (id: string | null) => grade.sectors.find((s) => s.id === id)?.name ?? "";
+
+  return (
+    <div className="grade-rolagem" role="region" aria-label="Grade da escala" tabIndex={0}>
+      <table className="grade">
+        <thead>
+          <tr>
+            <th className="grade__pessoa">Pessoa</th>
+            {grade.days.map((d) => (
+              <th key={d.day} className={d.weekday === 6 ? "grade__dom" : d.holiday ? "grade__feriado" : undefined}
+                title={d.holiday ? `Feriado: ${d.holiday}` : d.latest_end_minute ? `Saída até ${hhmmFim(d.latest_end_minute)}` : DIA_LONGO[d.weekday]}>
+                <span>{DIA_CURTO[d.weekday]}</span>
+                <strong>{d.day.slice(8, 10)}</strong>
+                {d.holiday && <span className="grade__marca">feriado</span>}
+                {!d.holiday && d.latest_end_minute !== null && <span className="grade__marca">até {hhmmFim(d.latest_end_minute)}</span>}
+              </th>
+            ))}
+            <th className="grade__saldo">Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pessoas.map((p) => {
+            const s = resumo.get(p.id);
+            return (
+              <tr key={p.id}>
+                <th scope="row" className="grade__pessoa">
+                  <span className="break">{p.full_name}</span>
+                  <small>{nomeSetor(p.sector_id)}{p.regime ? ` · ${p.regime}` : ""}</small>
+                </th>
+                {grade.days.map((d) => {
+                  const c = cels.get(chave(p.id, d.day));
+                  const m = marcas.get(chave(p.id, d.day));
+                  const outroSetor = c?.kind === "turno" && c.sector_id !== p.sector_id;
+                  return (
+                    <td key={d.day} className={d.weekday === 6 ? "grade__dom" : undefined}>
+                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : "celula--vazia"}${m ? ` celula--${m}` : ""}`}
+                        aria-label={`${p.full_name}, ${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${textoCelula(c, nomeSetor)}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
+                        onClick={() => aoTocar(p.id, d.day)}>
+                        {c ? (c.kind === "folga" ? "F" : c.shift_code) : "·"}
+                        {outroSetor && <small>{nomeSetor(c.sector_id).slice(0, 3)}</small>}
+                      </button>
+                    </td>
+                  );
+                })}
+                <td className="grade__saldo">
+                  {s && <><strong>{duracao(s.worked_minutes)}</strong><small>{s.worked_days} dias · {s.sundays_off} dom. folga</small></>}
+                </td>
+              </tr>
+            );
+          })}
+          {setores.filter((s) => temCobertura(s.id)).map((s) => (
+            <tr key={s.id} className="grade__cobertura">
+              <th scope="row" className="grade__pessoa"><span>Falta em {s.name}</span><small>minutos sem o mínimo</small></th>
+              {grade.days.map((d) => {
+                const f = faltaPorDia(s.id, d.day);
+                return <td key={d.day} className={f ? "falta" : "ok"}>{f ? duracao(f) : "ok"}</td>;
+              })}
+              <td />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function textoCelula(c: Celula | undefined, nomeSetor: (id: string | null) => string): string {
+  if (!c) return "sem definição";
+  if (c.kind === "folga") return "folga";
+  return `turno ${c.shift_code}, ${hhmm(c.start_minute ?? 0)} às ${hhmm(c.end_minute ?? 0)}, ${nomeSetor(c.sector_id)}`;
+}
+
+function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
+  grade: Grade; emp: string; dia: string; editar: boolean; aoFechar: () => void; aoMudar: (m: MudancaCelula) => void;
+}) {
+  const pessoa = grade.people.find((p) => p.id === emp)!;
+  const d = grade.days.find((x) => x.day === dia)!;
+  const c = grade.cells.find((x) => x.employee_id === emp && x.day === dia);
+  const opcoesSetor = [pessoa.sector_id, ...pessoa.skill_sector_ids];
+  const [setor, setSetor] = useState(c?.sector_id ?? pessoa.sector_id);
+  const conflitos = grade.report.issues.filter((i) => i.employee_id === emp && i.day === dia);
+  const nomeSetor = (id: string | null) => grade.sectors.find((s) => s.id === id)?.name ?? "";
+  const painel = useRef<HTMLElement>(null);
+  useEffect(() => { painel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [emp, dia]);
+  return (
+    <section ref={painel} className="card stack grade-detalhe" aria-label="Dia escolhido">
+      <div className="row between">
+        <strong className="grow break">{pessoa.full_name}</strong>
+        <button className="pequeno" onClick={aoFechar}>Fechar</button>
+      </div>
+      <span>{DIA_LONGO[d.weekday]}, {dataBR(dia)}{d.holiday ? ` · feriado: ${d.holiday}` : ""}{d.latest_end_minute !== null ? ` · saída até ${hhmmFim(d.latest_end_minute)}` : ""}</span>
+      <span className="muted">Agora: {textoCelula(c, nomeSetor)}</span>
+      <ListaConflitos lista={conflitos} grade={grade} />
+      {editar && (
+        <>
+          {opcoesSetor.length > 1 && (
+            <label>
+              Setor neste dia
+              <select value={setor} onChange={(e) => setSetor(e.target.value)}>
+                {opcoesSetor.map((id) => <option key={id} value={id}>{nomeSetor(id)}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="acoes">
+            {grade.shifts.filter((t) => t.is_active).map((t) => (
+              <button key={t.id} className="pequeno" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "turno", shift_id: t.id, sector_id: setor })}>
+                {t.code} · {hhmm(t.start_minute)}–{hhmm(t.end_minute)}
+              </button>
+            ))}
+            <button className="pequeno" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "folga" })}>Folga</button>
+            {c && <button className="pequeno danger-text" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "vazio" })}>Limpar</button>}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ListaConflitos({ lista, grade, comNome }: { lista: Conflito[]; grade: Grade; comNome?: boolean }) {
+  if (lista.length === 0) return null;
+  const nome = (id: string | null) => grade.people.find((p) => p.id === id)?.full_name;
+  return (
+    <ul className="plain stack-tight">
+      {lista.map((i, n) => (
+        <li key={n} className={i.severity === "obrigatoria" ? "notice danger" : "notice warn"}>
+          {i.severity === "obrigatoria" ? "Bloqueia: " : "Atenção: "}
+          {comNome && nome(i.employee_id) ? <strong>{nome(i.employee_id)}: </strong> : null}{i.message}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Relatorio({ grade }: { grade: Grade }) {
+  const r = grade.report;
+  const [mostrar, setMostrar] = useState("obrigatoria");
+  const lista = r.issues.filter((i) => (mostrar === "obrigatoria" ? i.severity === "obrigatoria" : i.severity !== "obrigatoria"));
+  const nomeSetor = (id: string) => grade.sectors.find((s) => s.id === id)?.name ?? "Setor";
+  return (
+    <>
+      <Secao marca="sino" titulo="Conflitos e alertas" aberta={r.issues.length > 0}
+        resumo={r.issues.length === 0 ? "Nenhum: a escala respeita as regras cadastradas" : `${r.blocking} bloqueiam · ${r.issues.length - r.blocking} alerta(s)`}>
+        <FilterChips value={mostrar} onChange={setMostrar} options={[
+          { value: "obrigatoria", label: `Bloqueiam (${r.blocking})` },
+          { value: "alerta", label: `Alertas (${r.issues.length - r.blocking})` },
+        ]} />
+        {lista.length === 0 ? <p className="muted small">Nada aqui.</p> : <ListaConflitos lista={lista} grade={grade} comNome />}
+      </Secao>
+      <Secao marca="usuarios" titulo="Cobertura por faixa" resumo={r.gaps.length === 0 ? (r.coverage.length ? "Mínimo atendido em todas as faixas" : "Sem cobertura mínima cadastrada") : `${r.gaps.length} faixa(s) abaixo do mínimo`}>
+        {r.coverage.map((c) => (
+          <div key={c.sector_id} className="line">
+            {nomeSetor(c.sector_id)}: <strong>{c.percent === null ? "sem mínimo" : `${c.percent}%`}</strong>
+            <span className="muted small"> · {duracao(c.covered_minutes)} de {duracao(c.required_minutes)} pessoa-hora exigidas</span>
+          </div>
+        ))}
+        <ul className="plain stack-tight">
+          {r.gaps.map((g, n) => (
+            <li key={n} className="notice warn">
+              {nomeSetor(g.sector_id)} • {diaMes(g.day)} • {hhmm(g.start_minute)} às {hhmmFim(g.end_minute)} • mínimo {g.required}, escalados {g.scheduled}
+            </li>
+          ))}
+        </ul>
+        <p className="muted small">Conta só quem está no setor, habilitado e fora do intervalo. Sem horário de intervalo no turno, ele é contado no meio do turno.</p>
+      </Secao>
+      {r.notes.map((n) => <p key={n} className="muted small">{n}</p>)}
+      <p className="muted small">É um rascunho de controle interno: publicar a escala e gerá-la automaticamente chegam na próxima etapa.</p>
+    </>
+  );
+}

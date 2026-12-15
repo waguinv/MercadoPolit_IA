@@ -108,6 +108,12 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Telas em `/escalas` (turnos, setores e feriados), `/escalas/equipe` e `/escalas/regras`; endereço, CNPJ e localização da loja em Configuração.
 - É controle interno de apoio: não substitui o ponto oficial nem garante conformidade. Detalhes em `docs/MODULO_ESCALAS_PONTO.md`.
 
+## O que existe na Etapa 6.2 (Escalas: grade e validador)
+- Escalas por período em `/escalas/periodos`: grade com pessoas e dias, preenchida no celular por toque (pincel de turno, folga ou limpar).
+- O validador confere na hora descanso de 11h, dias seguidos, dias do 5x2/6x1, carga semanal, domingos, feriados, saída antecipada em
+  datas e a cobertura mínima de cada setor por faixa de horário. Regra obrigatória bloqueia; cobertura e carga só alertam.
+- Nesta etapa a escala fica como rascunho; publicar e gerar automaticamente vêm na 6.3.
+
 ## Suporte: códigos de tela
 - Cada tela tem um código fixo no padrão de suporte SysOrdem (`MPI-INV-02`), definido em `frontend/src/lib/telas.ts`.
   Rota nova sem código faz o teste `telas.test.ts` falhar; códigos nunca mudam nem são reaproveitados.

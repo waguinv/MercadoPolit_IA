@@ -578,10 +578,61 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 3. Adaptar `docs/ROTEIRO_EQUIPE.html` aos dados do Cristal e fazê-lo com a equipe, incluindo a validade depois das 21h em Brasília (ainda não conferida no servidor).
 4. Transferências, que dependem de confirmar a representação no ERP. Sem escrita no ERP real.
 5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: 6.1 base (**concluída**, ver
-   "Etapa 6.1") → **6.2 validador e grade** (próxima; inclui os postos de cobertura por faixa de horário) → 6.3 motor OR-Tools e publicação → 6.4 assiduidade,
+   "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → **6.3 motor OR-Tools e publicação** (próxima) → 6.4 assiduidade,
    ponto e n8n → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
    Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
+
+## Etapa 6.2 — Escalas: validador da escala, cobertura e grade: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
+
+### Entregue
+- Tabelas novas (migração 0014, só cria tabelas): cobertura mínima por setor e faixa de horário (`wf_demands`, por dias da semana ou
+  por data, que substitui os dias da semana naquela data), horário máximo de saída em datas (`wf_day_limits`, ex.: 24 e 31/12 com a fonte),
+  escalas (`wf_schedules`, rascunho com versão) e células da grade (`wf_assignments`: turno ou folga por pessoa e dia, com cópia do horário
+  do turno escolhido).
+- Validador da escala (`backend/app/services/workforce_check.py`), funções puras em minutos inteiros numa linha do tempo única do período
+  (turno que passa da meia-noite pertence ao dia em que começa):
+  - por célula: pessoa sem vínculo no dia, setor sem habilitação, problemas do turno (validador da 6.1), feriado sem autorização em
+    convenção (Lei 10.101, art. 6º-A) e saída depois do horário máximo da data;
+  - por pessoa: dia sem turno nem folga (bloqueia), descanso de 11h entre jornadas (CLT art. 66), dias seguidos, dias do regime por
+    semana (5x2 ou 6x1, bloqueia), carga semanal (alerta), domingos (alternado e "a cada N semanas");
+  - cobertura: quantos estão no setor em cada faixa, sem contar quem está no intervalo, quem não tem vínculo ou não é habilitado;
+    faltas agrupadas por faixa e total de cobertura por setor.
+- Regras obrigatórias bloqueiam (vão impedir a publicação na 6.3); cobertura e carga são alertas. O rascunho sempre salva as
+  combinações com conflito; só dado impossível é recusado (dia fora do período, pessoa sem vínculo, turno de outra loja ou fora de uso,
+  setor sem habilitação).
+- Edição da grade em lote com trava de versão: se outra pessoa salvou antes, a gravação é recusada (409), a grade é recarregada e o aviso
+  aparece. Criação da escala idempotente (`client_request_id`), período de até 62 dias. Auditoria só com contagem e versão.
+- Telas: `ESC-03` escalas (`/escalas/periodos`) com a lista do que falta cadastrar e o caminho até cada item; `ESC-04` grade
+  (`/escalas/periodos/:scheduleId`) com pessoas nas linhas e dias nas colunas (rola para o lado no celular), pincel (turno, Folga,
+  Limpar) e modo "Ver e escolher" com o setor do dia, conflitos e alertas, falta de cobertura por dia e por faixa, saldo por pessoa e
+  filtro por setor. `ESC-01` ganhou "Cobertura mínima" e "Saída antecipada em datas". O atalho do Início abre as escalas.
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 336 passaram, 16 ignorados (PostgreSQL, no CI); 23 testes novos em `tests/test_workforce_schedule.py`
+  (casos de referência: 22h→06h com 8h de descanso bloqueia; turno que passa da meia-noite; intervalo fora da cobertura; pessoa em dois
+  setores; 24/12 até 21h; Natal sem convenção; 7 dias seguidos; 5x2 com 6 dias; semanas incompletas; domingos; isolamento e permissões).
+- Migração 0014: `alembic upgrade head`, `alembic check` sem diferenças, downgrade para 0013 e upgrade de novo.
+- Quebra proposital, cada uma derrubou pelo menos um teste e foi restaurada: descanso de 11h, dias seguidos, regime 5x2, feriado, saída
+  máxima, intervalo na cobertura, habilitação na cobertura, domingos alternados, trava de versão, isolamento entre empresas, loja
+  restrita, habilitação e vínculo na edição.
+- Frontend: `npm test` (69 testes) e `npm run build` sem erro.
+- Navegador local, tamanho de celular, como administrador: a lista apontou "Cobertura mínima" e levou até a seção; faixa Caixa 06:00–22:00
+  mínimo 1 salva; escala de 16/12 a 29/12 criada; pincel A em 6 dias seguidos gravado em lote (versão 3) e mantido após recarregar;
+  conflitos "8 dia(s) sem turno nem folga" e "6 dias de trabalho; no 5x2 são no máximo 5"; falta de 7h12 por dia na Caixa (16h exigidas,
+  8h48 cobertas); folga pelo modo "Ver e escolher". Grade conferida também em tamanho de computador, sem erro novo no console.
+
+### NÃO verificado
+- PostgreSQL (roda no CI depois do push) e o servidor de produção.
+- No navegador: o aviso de edição simultânea (coberto pelo teste da API), telas como gerente e auditor, datas com saída antecipada e
+  faixa por data específica (cobertos pelos testes da API, não clicados).
+- Desempenho da grade com as 14 pessoas reais em 62 dias (testado com poucas pessoas fictícias).
+
+### Decisões e limites
+- "Posto" de cobertura é o setor; uma pessoa tem um turno por dia (turno partido não é suportado).
+- O histórico de antes do período (folgas e domingos anteriores) só entra na 6.3; a grade avisa isso. Semanas incompletas nas pontas
+  do período não são contadas para regime e carga.
+- Turno sem horário de intervalo: para a cobertura, o intervalo é contado no meio do turno.
 
 ## Etapa 6.1 — Escalas e Ponto, base: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
 
@@ -625,7 +676,7 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 ### Decisões e adiamentos
 - **Adiado para a 6.3** (quando o funcionário passar a entrar no app): perfis por loja e os perfis DP, Funcionário e Contabilidade.
   Até lá valem os perfis atuais (administrador, gerente, auditor).
-- **Adiado para a 6.2**: postos de cobertura por faixa de horário (vêm junto com a grade e o validador da escala).
+- Postos de cobertura por faixa de horário: entregues na 6.2.
 - CPF e outros documentos não são guardados (mínimo necessário, LGPD); o código da folha é opcional.
 - O fuso `America/Belem` não está na lista; `America/Sao_Paulo` tem o mesmo horário e continua valendo para o Cristal.
 

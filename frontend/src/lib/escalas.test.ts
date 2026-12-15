@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { horasParaMinutos } from "../features/escalas/vinculo";
 
-import { dataBR, duracao, hhmm, paraMinutos, valorRegra } from "./escalas";
+import { dataBR, diasDaMascara, duracao, hhmm, hhmmFim, paraMinutos, valorRegra } from "./escalas";
 import { telaDoEndereco } from "./telas";
 
 describe("horários da escala", () => {
@@ -32,10 +32,19 @@ describe("horários da escala", () => {
     expect(dataBR("2026-12-16")).toBe("16/12/2026");
   });
 
+  it("faixas de cobertura em texto", () => {
+    expect(diasDaMascara(127)).toBe("todos os dias");
+    expect(diasDaMascara(31)).toBe("seg a sex");
+    expect(diasDaMascara(1 | 64)).toBe("seg, dom");
+    expect(hhmmFim(1440)).toBe("24:00");
+  });
+
   it("telas do módulo têm código, sem confundir a lista com a pessoa", () => {
     expect(telaDoEndereco("/escalas")?.codigo).toBe("ESC-01");
     expect(telaDoEndereco("/escalas/regras")?.codigo).toBe("ESC-02");
     expect(telaDoEndereco("/escalas/equipe")?.codigo).toBe("FUN-01");
     expect(telaDoEndereco("/escalas/equipe/abc")?.codigo).toBe("FUN-02");
+    expect(telaDoEndereco("/escalas/periodos")?.codigo).toBe("ESC-03");
+    expect(telaDoEndereco("/escalas/periodos/xyz")?.codigo).toBe("ESC-04");
   });
 });

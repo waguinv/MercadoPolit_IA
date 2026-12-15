@@ -8,13 +8,14 @@ import {
   type ConferenciaTurno, type Feriado, type Setor, type Turno,
 } from "../../lib/escalas";
 
+import { CoberturaSecao, LimitesSecao } from "./CoberturaSecoes";
 import { AbasEscalas, ComLoja, Problemas, useAcao, useLoja } from "./comum";
 
 /** ESC-01: o que a escala usa — setores, turnos e feriados da loja. */
 export function EscalasPage() {
   const loja = useLoja();
   return (
-    <Shell title="Escalas" subtitle="Turnos, setores e feriados" back="/" icon="escalas"
+    <Shell title="Turnos e calendário" subtitle="Turnos, setores, cobertura e feriados" back="/" icon="escalas"
       help="Cadastre aqui os horários de trabalho da loja. O sistema confere cada turno com as regras da CLT.">
       <AbasEscalas atual="base" />
       <ComLoja estado={loja}>
@@ -22,7 +23,9 @@ export function EscalasPage() {
           <>
             <TurnosSecao lojaId={lojaId} />
             <SetoresSecao lojaId={lojaId} />
+            <CoberturaSecao lojaId={lojaId} />
             <FeriadosSecao lojaId={lojaId} />
+            <LimitesSecao lojaId={lojaId} />
           </>
         )}
       </ComLoja>
