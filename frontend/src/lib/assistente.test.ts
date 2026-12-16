@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dolar, limiteDigitado, usoDoLimite } from "./assistente";
+import { chaveColada, dolar, limiteDigitado, usoDoLimite } from "./assistente";
 
 describe("assistente", () => {
   it("formata dólares sem esconder valores pequenos", () => {
@@ -23,5 +23,14 @@ describe("assistente", () => {
     expect(usoDoLimite({ monthly_limit_usd: "0.00", spent_month_usd: "1" })).toBe(0);
     expect(usoDoLimite({ monthly_limit_usd: "10.00", spent_month_usd: "2.5" })).toBe(25);
     expect(usoDoLimite({ monthly_limit_usd: "1.00", spent_month_usd: "3" })).toBe(100);
+  });
+});
+
+describe("chave colada", () => {
+  it("limpa espaços e quebras e confere o começo", () => {
+    expect(chaveColada("  sk-ant-api03-abcdefghij\n12345 ")).toEqual({ chave: "sk-ant-api03-abcdefghij12345", ok: true });
+    expect(chaveColada("sk-proj-abcdefghijklmnopqrst").ok).toBe(false);
+    expect(chaveColada("sk-ant-curta").ok).toBe(false);
+    expect(chaveColada("").ok).toBe(false);
   });
 });

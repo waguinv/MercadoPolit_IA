@@ -30,8 +30,8 @@ def ia_falsa(monkeypatch):
     pedidos: list[dict] = []
     resposta = {"texto": "Pessoa 1 está sem descanso entre jornadas: troque o turno.", "desfecho": "ok"}
 
-    def falso(system: str, prompt: str) -> ia.Resposta:
-        pedidos.append({"system": system, "prompt": prompt})
+    def falso(system: str, prompt: str, api_key: str) -> ia.Resposta:
+        pedidos.append({"system": system, "prompt": prompt, "api_key": api_key})
         return ia.Resposta(resposta["texto"], "claude-opus-5-5", 1000, 2000, resposta["desfecho"])
 
     monkeypatch.setattr(ia, "_chamar_claude", falso)
@@ -81,7 +81,7 @@ def test_assistente_nasce_desligado_e_so_o_admin_configura(client, esc, monkeypa
     monkeypatch.setattr(get_settings(), "anthropic_api_key", None)
     ger = auth(client, "manager@a.com")
     s = client.get(f"{API}/assistant/status", headers=ger).json()
-    assert not s["available"] and "falta a chave" in s["reason"] and s["link"] is None
+    assert not s["available"] and "falta a chave" in s["reason"].lower() and s["link"] is None
     s = client.get(f"{API}/assistant/status", headers=esc["h"]).json()
     assert s["link"]["destino"] == "/configuracao/automacao" and s["can_configure"]
 
@@ -221,7 +221,7 @@ def test_chamada_real_monta_o_pedido_sem_parametros_proibidos(monkeypatch):
 
     monkeypatch.setattr(anthropic, "Anthropic", Falso)
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "chave-ficticia-de-teste")
-    r = ia._chamar_claude("sistema", "pergunta")
+    r = ia._chamar_claude("sistema", "pergunta", "chave-ficticia-de-teste")
     p = visto["pedido"]
     assert r.texto == "Oi" and r.entrada == 100 and r.saida == 50 and r.desfecho == "ok"
     assert p["model"] == "claude-opus-5-5" and p["thinking"] == {"type": "adaptive"}
@@ -229,7 +229,7 @@ def test_chamada_real_monta_o_pedido_sem_parametros_proibidos(monkeypatch):
     assert not {"temperature", "top_p", "top_k", "budget_tokens"} & set(p)
     assert visto["cliente"]["api_key"] == "chave-ficticia-de-teste"
     visto["stop"] = "refusal"
-    assert ia._chamar_claude("s", "p").desfecho == "recusa"
+    assert ia._chamar_claude("s", "p", "chave-ficticia-de-teste").desfecho == "recusa"
     assert ia.custo("modelo-desconhecido", 1_000_000, 0) == Decimal("10.0000")
 
 

@@ -12,6 +12,15 @@ if grep -q 'troque-por-um-valor-gerado' "$dir/.env.producao"; then
   echo "O .env.producao ainda tem valores de exemplo."; exit 1
 fi
 
+# Chave que cifra os segredos guardados no banco (token do ERP, chave da IA colada na tela). Criada uma vez, se
+# faltar; uma chave existente nunca é trocada, porque isso invalidaria os segredos já salvos.
+if ! grep -q '^SECRETS_ENCRYPTION_KEY=.' "$dir/.env.producao"; then
+  sed -i '/^SECRETS_ENCRYPTION_KEY=/d' "$dir/.env.producao"
+  printf 'SECRETS_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32 | tr '+/' '-_')" >> "$dir/.env.producao"
+  chmod 600 "$dir/.env.producao"
+  echo "== Chave de cifragem criada. Guarde uma cópia do .env.producao fora do servidor."
+fi
+
 # O disco é compartilhado: encher o servidor derrubaria os outros sistemas também.
 livre_gb="$(df -BG --output=avail / | tail -1 | tr -dc '0-9')"
 if [ "$livre_gb" -lt "${DISCO_MINIMO_GB:-4}" ]; then

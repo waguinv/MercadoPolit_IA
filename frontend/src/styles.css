@@ -493,3 +493,4 @@ a.entrega-cartao { text-decoration: none; color: inherit; }
 .chave-servico { display: block; word-break: break-all; margin: var(--sp-2) 0; padding: var(--sp-2); background: var(--card); border: 1px solid var(--borda); border-radius: var(--r-card); color: var(--texto); }
 .linha-automacao { align-items: flex-start; gap: var(--sp-3); }
 .linha-automacao code { word-break: break-all; }
+.passos-chave { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--sp-1); }

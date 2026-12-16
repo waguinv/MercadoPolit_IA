@@ -130,6 +130,9 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## Chave da IA pela tela
+- Em Configuração › Automação e IA, o administrador cola a chave da Anthropic; ela é conferida, guardada cifrada e nunca reaparece.
+
 ## Preparação para o teste no celular
 - Botão "Gerar arquivo do Domínio" na entrega da folha: mostra o que falta; o arquivo sai quando o layout oficial for instalado (7.2).
 - Fluxos do n8n prontos para importar em `infra/n8n/` (Telegram para gestores, e-mail noreply para contabilidade e resumo).

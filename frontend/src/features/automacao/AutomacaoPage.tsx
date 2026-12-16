@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Badge, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
 import {
-  NOMES_MODELO, dolar, limiteDigitado, usoDoLimite,
+  NOMES_MODELO, chaveColada, dolar, limiteDigitado, usoDoLimite,
   type Automacoes, type ChaveServico, type SituacaoIA,
 } from "../../lib/assistente";
 import { quando } from "../../lib/contabilidade";
@@ -24,6 +24,7 @@ export function AutomacaoPage() {
       <Loaded state={ia}>
         {(s) => (
           <AssistenteConfig s={s} ocupado={acao.ocupado}
+            mudouChave={() => void ia.reload()}
             salvar={(enabled, limite) => acao.rodar(async () => {
               await api("/assistant/settings", { method: "PUT", body: { enabled, monthly_limit_usd: limite } });
               await ia.reload();
@@ -36,7 +37,8 @@ export function AutomacaoPage() {
             <Secao marca={2} titulo="Avisos automáticos (n8n)"
               resumo={`${a.automations.filter((x) => x.enabled).length} de ${a.automations.length} ligado(s)`}>
               <p className="muted small">
-                O n8n lê estes avisos pela API e manda a mensagem pelo canal que você escolher (e-mail, WhatsApp).
+                O n8n lê estes avisos pela API e manda a mensagem pelo canal que você escolher (Telegram, e-mail).
+                Os fluxos prontos para importar estão na pasta infra/n8n do sistema.
                 Nada é enviado pelo MercadoPilot. Ligue só depois de montar o fluxo no n8n.
               </p>
               <ul className="plain stack-tight">
@@ -108,8 +110,9 @@ export function AutomacaoPage() {
   );
 }
 
-function AssistenteConfig({ s, ocupado, salvar }: {
+function AssistenteConfig({ s, ocupado, salvar, mudouChave }: {
   s: SituacaoIA; ocupado: boolean; salvar: (enabled: boolean, limite: string) => Promise<boolean>;
+  mudouChave: () => void;
 }) {
   const [ligado, setLigado] = useState(s.enabled);
   const [limite, setLimite] = useState(Number(s.monthly_limit_usd) ? Number(s.monthly_limit_usd).toFixed(2).replace(".", ",") : "");
@@ -122,12 +125,7 @@ function AssistenteConfig({ s, ocupado, salvar }: {
         Explica os conflitos da escala e resume a semana do ponto em português simples. Os nomes das pessoas
         não saem do servidor: a IA recebe "Pessoa 1", "Pessoa 2"… e só números. Nada muda sem você.
       </p>
-      {!s.installed && (
-        <div className="notice warn">
-          Falta instalar a chave da API de IA no servidor (arquivo de segredos). Isso é feito por quem cuida do servidor,
-          seguindo o passo "Assistente de IA" de docs/IMPLANTACAO.md. Depois, volte aqui para ligar.
-        </div>
-      )}
+      <ChaveIA s={s} mudou={mudouChave} />
       <p className="small">Modelo: <strong>{NOMES_MODELO[s.model] ?? s.model}</strong></p>
       <label className="interruptor">
         <input type="checkbox" role="switch" aria-label="Assistente de IA" checked={ligado} disabled={ocupado} onChange={(e) => setLigado(e.target.checked)} />
@@ -146,6 +144,81 @@ function AssistenteConfig({ s, ocupado, salvar }: {
         Salvar
       </button>
     </Secao>
+  );
+}
+
+/** Passo 1 da IA: colar a chave da Anthropic. Ela é conferida, guardada cifrada e nunca aparece de novo. */
+function ChaveIA({ s, mudou }: { s: SituacaoIA; mudou: () => void }) {
+  const acao = useAcao();
+  const ocupado = acao.ocupado;
+  const gravar = (chave: string) => acao.rodar(async () => {
+    await api("/assistant/key", { method: "PUT", body: { api_key: chave } });
+    mudou();
+  });
+  const remover = () => acao.rodar(async () => {
+    await api("/assistant/key", { method: "DELETE" });
+    mudou();
+  });
+  const [trocando, setTrocando] = useState(false);
+  const [texto, setTexto] = useState("");
+  const { chave, ok } = chaveColada(texto);
+  const formulario = (
+    <form className="stack-tight" autoComplete="off" onSubmit={(e) => {
+      e.preventDefault();
+      if (ok) void gravar(chave).then((feito) => { if (feito) { setTexto(""); setTrocando(false); } });
+    }}>
+      <ol className="small passos-chave">
+        <li>Entre em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console.anthropic.com</a> com
+          a conta da empresa (com créditos em Billing).</li>
+        <li>Em <strong>API Keys</strong>, toque em <strong>Create Key</strong>, dê um nome (ex.: MercadoPilot) e copie a chave.</li>
+        <li>Cole aqui e toque em <strong>Salvar e testar</strong>.</li>
+      </ol>
+      <label>Chave da API da Anthropic
+        <input type="password" value={texto} placeholder="sk-ant-..." spellCheck={false} autoCapitalize="off"
+          autoComplete="off" maxLength={300} onChange={(e) => setTexto(e.target.value)} />
+      </label>
+      {texto && !ok && <p className="notice warn small">A chave começa com sk-ant-. Copie de novo, inteira.</p>}
+      {acao.erro && <ErrorBox message={acao.erro} />}
+      <div className="row">
+        {trocando && <button type="button" className="voltar" onClick={() => { setTrocando(false); setTexto(""); }}>Cancelar</button>}
+        <button type="submit" className="primary grow" disabled={ocupado || !ok}>
+          {ocupado ? "Testando a chave…" : "Salvar e testar"}
+        </button>
+      </div>
+      <p className="muted small">
+        A chave é conferida com a Anthropic, guardada cifrada e nunca mais aparece, nem para você. Não envie a chave por
+        mensagem ou e-mail.
+      </p>
+    </form>
+  );
+  if (!s.installed || trocando) {
+    return (
+      <div className="card stack-tight">
+        <strong>Passo 1: chave da IA</strong>
+        {formulario}
+      </div>
+    );
+  }
+  return (
+    <div className="card stack-tight">
+      <div className="row">
+        <Badge status="approved" label="Chave instalada" />
+        <span className="grow small">
+          {s.key_source === "tela"
+            ? <>Colada aqui{s.key_hint ? <>, termina em <code>…{s.key_hint}</code></> : null}{s.key_set_at ? `, ${quando(s.key_set_at)}` : ""}.</>
+            : "Instalada no servidor (arquivo de segredos)."}
+        </span>
+      </div>
+      <div className="row">
+        <button type="button" className="secondary" disabled={ocupado} onClick={() => setTrocando(true)}>Trocar a chave</button>
+        {s.key_source === "tela" && (
+          <button type="button" className="link" disabled={ocupado}
+            onClick={() => window.confirm("Remover a chave da IA? O assistente para de funcionar até você colar outra.")
+              && void remover()}>Remover</button>
+        )}
+      </div>
+      {acao.erro && <ErrorBox message={acao.erro} />}
+    </div>
   );
 }
 

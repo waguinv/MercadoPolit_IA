@@ -16,6 +16,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
 )
@@ -33,6 +34,11 @@ class AiSetting(IdMixin, Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     monthly_limit_usd: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0"))
+    # Chave da API colada pelo admin na tela: só cifrada (Fernet). Nunca volta para a tela;
+    # dela só se mostram os 4 últimos caracteres.
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_key_hint: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    api_key_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

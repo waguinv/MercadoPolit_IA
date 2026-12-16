@@ -15,6 +15,16 @@ export interface SituacaoIA {
   spent_month_usd: string;
   model: string;
   can_configure: boolean;
+  /** Só para o admin: "tela" (colada aqui, cifrada no banco), "servidor" (arquivo de segredos) ou null. */
+  key_source?: "tela" | "servidor" | null;
+  key_hint?: string | null;
+  key_set_at?: string | null;
+}
+
+/** Limpa a chave colada (espaços e quebras de linha) e diz se ela tem cara de chave da Anthropic. */
+export function chaveColada(texto: string): { chave: string; ok: boolean } {
+  const chave = texto.replace(/\s+/g, "");
+  return { chave, ok: chave.startsWith("sk-ant-") && chave.length >= 20 };
 }
 
 export interface RespostaIA {

@@ -135,9 +135,18 @@ Tudo começa **desligado**. A IA só explica os conflitos da escala e resume a s
 pessoas não saem do servidor (a IA recebe "Pessoa 1", "Pessoa 2"...). O n8n só **lê** avisos pela API; quem manda a mensagem
 é o fluxo do n8n.
 
-**Assistente de IA**
+**Assistente de IA (pela tela, sem entrar no servidor)**
 1. Na conta da Anthropic (Console), crie uma chave de API e, se quiser, um limite de gasto da própria conta.
-2. No **terminal do servidor** (Linux), grave a chave. Ela não aparece na tela nem no histórico:
+2. No app, como administrador: **Configuração › Automação e IA › Passo 1: chave da IA**, cole a chave e toque em
+   **Salvar e testar**. O sistema confere a chave com a Anthropic, guarda cifrada no banco e nunca mais a mostra.
+   A chave de cifragem (`SECRETS_ENCRYPTION_KEY`) é criada sozinha pelo `implantar.sh` se faltar, e nunca é trocada:
+   **guarde uma cópia do `.env.producao` fora do servidor**, porque sem ela as chaves salvas não podem ser lidas.
+3. Ligue o assistente e defina o limite do mês (passo 3 abaixo).
+
+**Assistente de IA (alternativa pelo servidor)**
+1. Na conta da Anthropic (Console), crie uma chave de API.
+2. No **terminal do servidor** (Linux), grave a chave. Ela não aparece na tela nem no histórico. A chave colada na tela,
+   se houver, vale antes desta:
 ```bash
 sudo /opt/mercadopilot/infra/deploy/ativar_ia.sh
 sudo /opt/mercadopilot/infra/deploy/implantar.sh

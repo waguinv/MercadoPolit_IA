@@ -50,6 +50,17 @@ def assistant_settings(body: sc.AssistantSettingsIn, db: DbSession, admin: Admin
     return _run(ia.update_settings, db, admin, body)
 
 
+@router.put("/assistant/key", response_model=sc.AssistantStatus)
+def assistant_set_key(body: sc.AssistantKeyIn, db: DbSession, admin: Admin):
+    """Guarda a chave da IA colada pelo admin (conferida com a Anthropic e cifrada). Nunca é devolvida."""
+    return _run(ia.set_key, db, admin, body)
+
+
+@router.delete("/assistant/key", response_model=sc.AssistantStatus)
+def assistant_remove_key(db: DbSession, admin: Admin):
+    return _run(ia.remove_key, db, admin)
+
+
 @router.post("/assistant/schedules/{schedule_id}/explain", response_model=sc.AssistantAnswer)
 def explain_schedule(schedule_id: UUID, db: DbSession, user: User_):
     """Explica em português simples os conflitos que o validador apontou. Não muda a escala."""

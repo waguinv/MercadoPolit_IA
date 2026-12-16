@@ -581,14 +581,43 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → 6.3 motor OR-Tools e publicação (**concluída**, ver
    "Etapa 6.3") → 6.4 assiduidade e ponto (**concluída a parte que não depende de decisão do dono**, ver "Etapa 6.4") →
 6.5 apuração, espelho, fechamento e indicadores (**concluída**, ver "Etapa 6.5") →
-   **6.4b n8n e assistente de IA** (**software concluído**, ver "Etapa 6.4b"; falta o dono instalar a chave da IA, escolher o canal
-   de aviso e montar os fluxos no n8n) → **perfis DP e Funcionário** (**concluídos**, ver "Etapa 6.4c") → **pedidos de ajuste**
+   **6.4b n8n e assistente de IA** (**software concluído**, ver "Etapa 6.4b"; a chave da IA agora é colada na tela, ver "Chave da
+   IA pela tela"; faltam o dono colar a chave e importar os fluxos no n8n) → **perfis DP e Funcionário** (**concluídos**, ver "Etapa 6.4c") → **pedidos de ajuste**
    (**concluídos**, ver "Etapa 6.4d"; papéis diferentes por loja para a mesma pessoa ainda pendentes).
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
    7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16: depois dos testes do app; o botão já existe,
    ver "Preparação para o teste"; aguarda o layout oficial, arquivo de exemplo, códigos e rubricas da contabilidade) → 7.3 painel completo (**concluído**, ver "Etapa 7.3").
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Chave da IA pela tela (2026-12-16)
+
+Pedido do dono em 2026-12-16: configurar a IA por uma página do próprio app, sem entrar no terminal do servidor.
+
+### Entregue
+- **Configuração › Automação e IA** (`CFG-02`), "Passo 1: chave da IA": o admin cola a chave da Anthropic e toca em **Salvar e
+  testar**. O servidor confere a chave com a Anthropic (lista de modelos, sem gastar tokens), guarda **cifrada** no banco (Fernet,
+  `ai_settings.api_key_encrypted`) e guarda só os 4 últimos caracteres para mostrar. A chave nunca volta para a tela nem para a
+  auditoria (`ai.key.set` / `ai.key.removed`, sem detalhes). Dá para **trocar** e **remover**.
+- A chave colada na tela vale antes da do arquivo de segredos do servidor (`ativar_ia.sh` continua funcionando como alternativa).
+- Gerente e DP veem só se a IA está disponível; origem e final da chave só para o admin. Cada organização tem a sua chave.
+- `implantar.sh` cria a `SECRETS_ENCRYPTION_KEY` se faltar (nunca troca uma existente).
+- Migração 0021: só acrescenta 3 colunas que aceitam vazio em `ai_settings` (nada apagado nem transformado).
+- Rotas: `PUT/DELETE /assistant/key` (só admin).
+
+### Verificado
+- 3 testes novos (`test_ia_chave_tela.py`) e o teste antigo da IA ajustado; 9 de 9 quebras de propósito pegas (gravar sem cifrar,
+  não conferir, aceitar sem `sk-ant-`, servidor antes da tela, gerente vendo o final, gerente colando, remover sem apagar, chave
+  na auditoria, IA usando a chave errada).
+- Migração: subir, conferir, descer e subir de novo (SQLite).
+- Conferência real com a Anthropic: uma chave inventada é recusada com a mensagem certa.
+- Navegador local em tamanho de celular: passo a passo, campo escondido, aviso dentro do quadro.
+- Lógica da criação da chave de cifragem ensaiada à parte (cria uma vez, não repete, gera chave Fernet válida).
+
+### NÃO verificado
+- Salvar uma chave **verdadeira** (depende do dono) e a tela "Chave instalada" com dados reais.
+- A criação da chave de cifragem no servidor de produção: acontece na próxima implantação; confira que o `.env.producao` ganhou
+  `SECRETS_ENCRYPTION_KEY` e guarde uma cópia fora do servidor.
 
 ## Preparação para o teste no celular, botão do Domínio e fluxos do n8n (2026-12-16)
 

@@ -23,11 +23,20 @@ class AssistantStatus(BaseModel):
     spent_month_usd: Decimal
     model: str
     can_configure: bool
+    # De onde vem a chave: "tela" (colada pelo admin, cifrada no banco),
+    # "servidor" (arquivo de segredos) ou None.
+    key_source: str | None = None
+    key_hint: str | None = None
+    key_set_at: datetime | None = None
 
 
 class AssistantSettingsIn(BaseModel):
     enabled: bool
     monthly_limit_usd: Decimal = Field(ge=0, le=1000, max_digits=6, decimal_places=2)
+
+
+class AssistantKeyIn(BaseModel):
+    api_key: str = Field(min_length=20, max_length=300)
 
 
 class AssistantAnswer(BaseModel):

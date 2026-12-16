@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.crypto import SecretsError, decrypt_secret, encrypt_secret
 from app.models.automation import AiSetting, AiUsage
 from app.models.user import Role, User
 from app.schemas import assistant as sc
@@ -68,11 +69,11 @@ def agora() -> datetime:
 # ---------- chamada à API (único ponto de rede) ----------
 
 
-def _chamar_claude(system: str, prompt: str) -> Resposta:
+def _chamar_claude(system: str, prompt: str, api_key: str) -> Resposta:
     import anthropic
 
     cfg = get_settings()
-    client = anthropic.Anthropic(api_key=cfg.anthropic_api_key, timeout=cfg.ia_timeout_seconds, max_retries=2)
+    client = anthropic.Anthropic(api_key=api_key, timeout=cfg.ia_timeout_seconds, max_retries=2)
     try:
         msg = client.beta.messages.create(
             model=cfg.ia_model,
@@ -87,7 +88,7 @@ def _chamar_claude(system: str, prompt: str) -> Resposta:
         )
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
         raise AssistantError(
-            "A chave da IA configurada no servidor foi recusada. Confira a chave no arquivo de segredos."
+            "A chave da IA foi recusada pela Anthropic. Troque a chave em Configuração › Automação e IA."
         ) from exc
     except anthropic.RateLimitError as exc:
         raise AssistantError("A IA está com pedidos demais agora. Tente de novo em alguns minutos.") from exc
@@ -103,6 +104,26 @@ def _chamar_claude(system: str, prompt: str) -> Resposta:
     desfecho = {"refusal": "recusa", "max_tokens": "corte"}.get(msg.stop_reason or "", "ok")
     saida = u.output_tokens or 0
     return Resposta(texto=texto, modelo=msg.model, entrada=entrada, saida=saida, desfecho=desfecho)
+
+
+def _testar_chave(api_key: str) -> None:
+    """Confere a chave com uma leitura que não gasta tokens (lista de modelos). Único outro ponto de rede."""
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=api_key, timeout=20, max_retries=1)
+    try:
+        client.models.list(limit=1)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+        raise ConflictError(
+            "A Anthropic recusou esta chave. Confira se copiou a chave inteira "
+            "e se ela não foi apagada no Console."
+        ) from exc
+    except anthropic.APIStatusError as exc:
+        raise ConflictError(
+            f"Não deu para conferir a chave agora (erro {exc.status_code}). Tente de novo."
+        ) from exc
+    except anthropic.APIConnectionError as exc:
+        raise ConflictError("O servidor não conseguiu falar com a Anthropic agora. Tente de novo.") from exc
 
 
 # ---------- configuração, limite e situação ----------
@@ -132,9 +153,21 @@ def gasto_mes(db: Session, org_id: UUID) -> Decimal:
     return Decimal(str(total or 0)).quantize(Decimal("0.0001"))
 
 
+def _chave(s: AiSetting | None) -> tuple[str | None, str | None]:
+    """(chave, origem). A colada na tela vale antes da do arquivo de segredos do servidor."""
+    if s is not None and s.api_key_encrypted:
+        try:
+            return decrypt_secret(s.api_key_encrypted), "tela"
+        except SecretsError:
+            return None, None
+    chave = get_settings().anthropic_api_key
+    return (chave, "servidor") if chave else (None, None)
+
+
 def status(db: Session, user: User) -> sc.AssistantStatus:
     cfg = get_settings()
     s = _setting(db, user.organization_id)
+    chave, origem = _chave(s)
     ligado = bool(s and s.enabled)
     limite = s.monthly_limit_usd if s else Decimal("0")
     gasto = gasto_mes(db, user.organization_id)
@@ -142,8 +175,8 @@ def status(db: Session, user: User) -> sc.AssistantStatus:
     config = sc.Link(texto="Ir para Automação e IA", destino="/configuracao/automacao") if admin else None
     motivo, link = None, None
     fale = " Fale com o administrador."
-    if not cfg.anthropic_api_key:
-        motivo = "O assistente de IA ainda não foi instalado no servidor (falta a chave da API)."
+    if not chave:
+        motivo = "Falta a chave da IA." + (" Cole a chave em Automação e IA." if admin else fale)
         link = config
     elif not ligado:
         motivo = "O assistente de IA está desligado." + ("" if admin else " Quem liga é o administrador.")
@@ -158,13 +191,56 @@ def status(db: Session, user: User) -> sc.AssistantStatus:
         available=motivo is None,
         reason=motivo,
         link=link,
-        installed=bool(cfg.anthropic_api_key),
+        installed=bool(chave),
         enabled=ligado,
         monthly_limit_usd=limite,
         spent_month_usd=gasto,
         model=cfg.ia_model,
         can_configure=admin,
+        key_source=origem if admin else None,
+        key_hint=(s.api_key_hint if s and origem == "tela" else None) if admin else None,
+        key_set_at=(s.api_key_set_at if s and origem == "tela" else None) if admin else None,
     )
+
+
+def set_key(db: Session, admin: User, data: sc.AssistantKeyIn) -> sc.AssistantStatus:
+    """Guarda a chave colada pelo admin: confere com a Anthropic, cifra e nunca a devolve nem registra."""
+    chave = "".join(data.api_key.split())
+    if not chave.startswith("sk-ant-"):
+        raise ConflictError("A chave da API da Anthropic começa com sk-ant-. Copie de novo no Console.")
+    try:
+        cifrada = encrypt_secret(chave)
+    except SecretsError as exc:
+        raise ConflictError(
+            "O servidor ainda não tem a chave de cifragem. "
+            "Ela é criada sozinha na próxima atualização do sistema."
+        ) from exc
+    _testar_chave(chave)
+    s = _setting(db, admin.organization_id)
+    if s is None:
+        s = AiSetting(organization_id=admin.organization_id, updated_by=admin.id)
+        db.add(s)
+    s.api_key_encrypted, s.api_key_hint, s.api_key_set_at = cifrada, chave[-4:], agora()
+    s.updated_by, s.updated_at = admin.id, agora()
+    audit.record(
+        db, action="ai.key.set", organization_id=admin.organization_id, actor_user_id=admin.id,
+        entity_type="ai_settings", entity_id=admin.organization_id, details={},
+    )
+    db.commit()
+    return status(db, admin)
+
+
+def remove_key(db: Session, admin: User) -> sc.AssistantStatus:
+    s = _setting(db, admin.organization_id)
+    if s is not None and s.api_key_encrypted:
+        s.api_key_encrypted, s.api_key_hint, s.api_key_set_at = None, None, None
+        s.updated_by, s.updated_at = admin.id, agora()
+        audit.record(
+            db, action="ai.key.removed", organization_id=admin.organization_id, actor_user_id=admin.id,
+            entity_type="ai_settings", entity_id=admin.organization_id, details={},
+        )
+        db.commit()
+    return status(db, admin)
 
 
 def update_settings(db: Session, admin: User, data: sc.AssistantSettingsIn) -> sc.AssistantStatus:
@@ -196,7 +272,8 @@ def _perguntar(db: Session, user: User, recurso: str, system: str, prompt: str) 
     st = status(db, user)
     if not st.available:
         raise AssistantError(st.reason or "Assistente indisponível.")
-    r = _chamar_claude(system, prompt)
+    chave, _ = _chave(_setting(db, user.organization_id))
+    r = _chamar_claude(system, prompt, chave or "")
     valor = custo(r.modelo, r.entrada, r.saida)
     db.add(
         AiUsage(
