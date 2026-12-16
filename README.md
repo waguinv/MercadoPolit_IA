@@ -130,6 +130,11 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## O que existe na Etapa 7.3 (Contabilidade: painel completo)
+- Indicadores da folha no painel: horas além do previsto, em folga ou feriado, noturnas, faltas, atrasos e saldo, do mês e em 6 meses.
+- Mês com o ponto fechado usa os números fechados; mês aberto aparece como parcial. Só quantidades, sem nomes nem valores.
+- Dias para decidir e pedidos de ajuste aparecem com o caminho até Ocorrências; o ponto não fecha com pedido esperando decisão.
+
 ## O que existe na Etapa 6.4d (pedidos de ajuste do ponto)
 - A própria pessoa pede, pelo celular, para corrigir uma marcação (esqueceu ou marcou errado) ou justificar uma falta, com motivo.
 - O gestor ou o DP aprova ou recusa em Ocorrências; aprovado, vira a decisão de sempre, e a marcação recebida nunca muda.

@@ -21,13 +21,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.organization import Store
 from app.models.user import User
-from app.models.workforce import WfEmployee, WfHoliday, WfMonthClosing
+from app.models.workforce import WfAdjustmentRequest, WfEmployee, WfHoliday, WfMonthClosing
 from app.schemas import workforce as sc
 from app.services import workforce as base
 from app.services import workforce_attendance as att
@@ -342,6 +342,18 @@ def _historico(db: Session, store_id: UUID, ini: date) -> list[WfMonthClosing]:
     )
 
 
+def pedidos_pendentes(db: Session, store_id: UUID, ini: date, fim: date) -> int:
+    """Pedidos de ajuste (6.4d) ainda sem decisão nos dias do período."""
+    return db.scalar(
+        select(func.count()).select_from(WfAdjustmentRequest).where(
+            WfAdjustmentRequest.store_id == store_id,
+            WfAdjustmentRequest.status == "pendente",
+            WfAdjustmentRequest.day >= ini,
+            WfAdjustmentRequest.day <= fim,
+        )
+    ) or 0
+
+
 def _resumo(db: Session, store: Store, mes: str) -> tuple[sc.MonthOut, dict[UUID, list[_Calc]]]:
     ini, fim = _mes(mes)
     hoje = att._hoje(store)
@@ -364,6 +376,9 @@ def _resumo(db: Session, store: Store, mes: str) -> tuple[sc.MonthOut, dict[UUID
         bloqueios.append(f"O mês termina em {fim:%d/%m/%Y}: só dá para fechar depois disso.")
     if total.pending:
         bloqueios.append(f"{total.pending} dia(s) com marcação para decidir ou corrigir em Ocorrências.")
+    pedidos = pedidos_pendentes(db, store.id, ini, fim)
+    if pedidos:
+        bloqueios.append(f"{pedidos} pedido(s) de ajuste das pessoas esperando decisão em Ocorrências.")
     sem_escala = [d.day for d in dias if not d.pub and d.day <= hoje]
     avisos: list[str] = []
     if sem_escala:

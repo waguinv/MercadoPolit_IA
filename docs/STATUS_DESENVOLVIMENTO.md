@@ -587,8 +587,56 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
    7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16; aguarda o layout oficial, arquivo de exemplo,
-   códigos e rubricas da contabilidade) → 7.3 painel completo.
+   códigos e rubricas da contabilidade) → 7.3 painel completo (**concluído**, ver "Etapa 7.3").
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Etapa 7.3 — Contabilidade: painel completo (indicadores e tendência da folha): CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
+
+Pedido do dono em 2026-12-16 ("próximo passo"). A 7.2 (arquivo no layout do Domínio) continua por último, à espera dos materiais da
+contabilidade.
+
+### Entregue
+- **Indicadores da folha** no painel (`CTB-01`), abaixo dos cartões por área, no celular e no computador:
+  - quadros do mês: horas além do previsto (dia normal), em folga ou feriado, noturnas (com a hora reduzida), faltas (injustificadas,
+    justificadas, em análise), atrasos registrados e saldo do período, com o número de pessoas;
+  - selo do mês: "Ponto fechado (versão N)", "Parcial: ponto aberto" ou "Não começou";
+  - **tendência de 6 meses** com a medida escolhida (além do previsto, folga ou feriado, noturno, faltas, atrasos), em barras com o
+    número escrito ao lado; o mês parcial tem barra listrada e "(parcial)";
+  - com mais de uma loja: "Todas as lojas" ou cada loja (quem é restrito a uma loja vê só a dela).
+  - Endereço novo `GET /api/v1/accounting/indicators?month=AAAA-MM` (serviço `backend/app/services/accounting_indicators.py`), para
+    administrador, gerente, auditor, DP e Contabilidade.
+- **De onde vêm os números:** mês com o ponto fechado usa a versão fechada (os mesmos números da planilha entregue); o mês escolhido,
+  se aberto, é apurado na hora e marcado como parcial; meses anteriores sem fechamento aparecem como "ponto não fechado", sem número
+  (não se mistura parcial com fechado na tendência). Só quantidades: nenhuma pessoa é nomeada e não há valores em dinheiro.
+- **Bloqueios com caminho:** dias para decidir e pedidos de ajuste esperando decisão aparecem no painel com "Ir para Ocorrências" /
+  "Ir para Pedidos de ajuste" (o perfil Contabilidade vê o aviso sem o botão, porque não entra no ponto). Na entrega, pedidos pendentes
+  viram aviso com o mesmo caminho.
+- **Regra nova no fechamento do ponto:** o mês não fecha enquanto houver pedido de ajuste das pessoas esperando decisão (antes o pedido
+  podia ficar preso num mês fechado).
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 389 passaram, 16 ignorados (PostgreSQL, no CI); 2 testes novos em `tests/test_painel_folha.py` (pedido pendente trava o
+  fechamento e aparece com caminho na entrega e no painel; mês aberto parcial com pendências; tendência de 6 meses sem número nos não
+  fechados; depois de fechar, números iguais aos do fechamento do ponto e total da organização somando as lojas; nenhum nome na resposta;
+  perfis, loja restrita, outra organização, mês que não começou e mês atual por padrão).
+- Sem migração nesta etapa (só leitura de tabelas existentes).
+- Quebra proposital (13), cada uma derrubou pelo menos um teste e foi restaurada: loja restrita, outra organização, versão fechada,
+  parcial na tendência, mês não iniciado, 6 meses, total da organização, pessoas com dia para decidir, contagem de pedidos, trava do
+  fechamento, só pedidos pendentes, aviso na entrega, operador sem acesso. Duas passavam na primeira rodada (total e pessoas com
+  pendência): testes reforçados.
+- Frontend: `npm test` (90 testes), `npx tsc --noEmit` e `npm run build` sem erro.
+- Navegador local (dados fictícios), DP no computador e no celular (375 px, sem rolagem lateral): quadros de 12/2026 como parcial,
+  aviso com "Ir para Ocorrências", tendência com 11/2026 fechado, 12/2026 parcial e os meses anteriores como "ponto não fechado".
+  Sem erros no console nessa tela.
+
+### NÃO verificado
+- PostgreSQL (roda no CI), produção e celular real; visão "Todas as lojas" com duas lojas com ponto no navegador (coberta só pela regra
+  de soma no teste do app); o perfil Contabilidade no navegador (coberto pelos testes da API).
+
+### Decisões e limites
+- "Além do previsto" e "em folga ou feriado" são as horas apuradas no ponto; qual rubrica (50%, 100%...) cada uma vira no Domínio é
+  definido nos códigos com a contabilidade (7.2). O painel não chama nenhuma delas de "50%" ou "100%".
+- Saldo do período aparece nos quadros, mas não na tendência (barras com valores negativos ficam para quando houver banco de horas).
 
 ## Etapa 6.4d — Pedidos de ajuste do ponto: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
 

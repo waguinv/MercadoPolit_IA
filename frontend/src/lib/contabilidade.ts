@@ -4,7 +4,9 @@ import { api } from "./api";
 import type { User } from "./types";
 
 export interface Quem { id: string; name: string }
-export interface Caminho { texto: string; destino: "ponto_fechamento" | "entrega" | "config_contabilidade" | "equipe" }
+export interface Caminho {
+  texto: string; destino: "ponto_fechamento" | "ponto_ocorrencias" | "entrega" | "config_contabilidade" | "equipe";
+}
 export interface Bloqueio { message: string; link: Caminho | null }
 
 export interface Arquivo {
@@ -102,10 +104,59 @@ export const podeVerContabilidade = (u: User) => ["admin", "manager", "auditor",
 /** Abrir a competência e preparar a entrega: administrador, gerente e DP. */
 export const podePrepararEntrega = (u: User) => ["admin", "manager", "hr"].includes(u.role);
 
+/** "2026-02" → "2026-02-28". */
+export function ultimoDiaDoMes(mes: string): string {
+  const [a, m] = mes.split("-").map(Number);
+  return `${mes}-${String(new Date(a, m, 0).getDate()).padStart(2, "0")}`;
+}
+
+/** Etapa 7.3: indicadores da folha (só quantidades). */
+export interface TotaisFolha {
+  people: number; planned_minutes: number; worked_minutes: number; extra_minutes: number; special_minutes: number;
+  night_minutes: number; night_reduced_minutes: number; balance_minutes: number; faltas_injustificadas: number;
+  faltas_justificadas: number; faltas_em_analise: number; atrasos: number; pending_days: number; people_pending: number;
+}
+export interface MesFolha { month: string; state: "fechado" | "aberto" | "nao_iniciado"; version: number | null; totals: TotaisFolha | null }
+export interface LojaFolha { store_id: string; store_name: string; current: MesFolha; trend: MesFolha[]; adjustments_pending: number }
+export interface IndicadoresFolha { month: string; stores: LojaFolha[]; total: MesFolha; notes: string[] }
+
+/** Medidas que dá para acompanhar na tendência (minutos viram horas; o resto é contagem). */
+export const MEDIDAS_TENDENCIA = [
+  { id: "extra_minutes", label: "Além do previsto", horas: true },
+  { id: "special_minutes", label: "Em folga ou feriado", horas: true },
+  { id: "night_minutes", label: "Noturno", horas: true },
+  { id: "faltas", label: "Faltas", horas: false },
+  { id: "atrasos", label: "Atrasos", horas: false },
+] as const;
+export type MedidaTendencia = (typeof MEDIDAS_TENDENCIA)[number]["id"];
+
+export function valorMedida(t: TotaisFolha, m: MedidaTendencia): number {
+  if (m === "faltas") return t.faltas_injustificadas + t.faltas_justificadas + t.faltas_em_analise;
+  return t[m];
+}
+
+/** Soma os meses de várias lojas (só onde todas têm número; senão o mês fica sem número). */
+export function somaLojas(lojas: LojaFolha[]): MesFolha[] {
+  if (lojas.length === 0) return [];
+  return lojas[0].trend.map((_, i) => {
+    const meses = lojas.map((l) => l.trend[i]);
+    const base = meses[0];
+    if (meses.some((m) => m.totals === null)) {
+      return { month: base.month, state: meses.every((m) => m.state === "nao_iniciado") ? "nao_iniciado" : "aberto", version: null, totals: null };
+    }
+    const totals = { ...meses[0].totals! };
+    for (const m of meses.slice(1)) {
+      for (const k of Object.keys(totals) as (keyof TotaisFolha)[]) totals[k] += m.totals![k];
+    }
+    return { month: base.month, state: meses.every((m) => m.state === "fechado") ? "fechado" : "aberto", version: null, totals };
+  });
+}
+
 /** Para onde leva cada "Ir para…" vindo do servidor. */
 export function rotaDoCaminho(c: Caminho, mes: string, entregaId?: string): string {
   switch (c.destino) {
     case "ponto_fechamento": return `/escalas/fechamento?mes=${mes}`;
+    case "ponto_ocorrencias": return `/escalas/ocorrencias?inicio=${mes}-01&fim=${ultimoDiaDoMes(mes)}`;
     case "config_contabilidade": return "/contabilidade/codigos";
     case "equipe": return "/escalas/equipe";
     case "entrega": return entregaId ? `/contabilidade/entregas/${entregaId}` : "/contabilidade";

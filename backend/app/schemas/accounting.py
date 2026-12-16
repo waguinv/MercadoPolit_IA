@@ -94,7 +94,7 @@ class Link(BaseModel):
     """Caminho até onde se resolve (a tela traduz para o botão)."""
 
     texto: str
-    destino: str  # ponto_fechamento | entrega | config_contabilidade | equipe
+    destino: str  # ponto_fechamento | ponto_ocorrencias | entrega | config_contabilidade | equipe
 
 
 class Blocker(BaseModel):
@@ -291,3 +291,47 @@ class MappingsOut(BaseModel):
     events: list[EventCode]
     settings: list[SettingOut]
     accountants: list[AccountantOut]
+
+
+# ---------- etapa 7.3: indicadores da folha no painel
+
+
+class PayrollTotals(BaseModel):
+    """Só quantidades (minutos, dias e pessoas): nada de nomes nem valores em dinheiro."""
+
+    people: int = 0
+    planned_minutes: int = 0
+    worked_minutes: int = 0
+    extra_minutes: int = 0
+    special_minutes: int = 0
+    night_minutes: int = 0
+    night_reduced_minutes: int = 0
+    balance_minutes: int = 0
+    faltas_injustificadas: int = 0
+    faltas_justificadas: int = 0
+    faltas_em_analise: int = 0
+    atrasos: int = 0
+    pending_days: int = 0
+    people_pending: int = 0
+
+
+class PayrollMonth(BaseModel):
+    month: str
+    state: str  # fechado | aberto | nao_iniciado
+    version: int | None = None
+    totals: PayrollTotals | None = None
+
+
+class PayrollStore(BaseModel):
+    store_id: UUID
+    store_name: str
+    current: PayrollMonth
+    trend: list[PayrollMonth]
+    adjustments_pending: int
+
+
+class PayrollIndicatorsOut(BaseModel):
+    month: str
+    stores: list[PayrollStore]
+    total: PayrollMonth
+    notes: list[str]

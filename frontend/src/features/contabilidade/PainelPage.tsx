@@ -13,6 +13,8 @@ import { hojeISO, mesDe, nomeMes } from "../../lib/ponto";
 
 import { useAcao } from "../escalas/comum";
 
+import { IndicadoresFolha } from "./IndicadoresFolha";
+
 /** Navegação do módulo (o perfil Contabilidade não vê "Códigos e acesso"). */
 export function AbasContabilidade({ atual }: { atual: "painel" | "competencia" | "codigos" }) {
   const user = useUser();
@@ -121,6 +123,8 @@ export function PainelPage() {
                 </section>
               ))}
             </div>
+
+            <IndicadoresFolha mes={p.month} />
 
             <div className="colunas-ctb">
               <section className="card stack-tight">

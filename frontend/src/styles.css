@@ -457,8 +457,20 @@ a.entrega-cartao { text-decoration: none; color: inherit; }
 .conversa { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-btn); border: 1px solid var(--borda); }
 .conversa--resolvida { background: var(--bg); }
 .mensagem { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda); }
+/* etapa 7.3: indicadores da folha (quadros e tendência de 6 meses) */
+.quadros-folha { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); }
+.quadro-folha { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-btn); background: var(--bg); min-width: 0; }
+.quadro-folha strong { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; color: var(--so-institucional); line-height: 1.2; }
+.tendencia { display: flex; flex-direction: column; gap: var(--sp-1); }
+.tendencia__linha { display: grid; grid-template-columns: 3.2em 1fr auto; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); min-height: 28px; }
+.tendencia__mes { text-transform: capitalize; color: var(--texto-2); }
+.tendencia__trilho { height: 12px; border-radius: 0 4px 4px 0; border-left: 1px solid var(--borda); }
+.tendencia__barra { display: block; height: 100%; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--so-verde); }
+.tendencia__barra--parcial { background: repeating-linear-gradient(45deg, var(--so-verde) 0 4px, color-mix(in srgb, var(--so-verde) 35%, var(--card)) 4px 8px); }
+.tendencia__valor { font-variant-numeric: tabular-nums; text-align: right; min-width: 7em; }
 @media (min-width: 720px) {
   .cartoes-area { grid-template-columns: repeat(3, 1fr); }
+  .quadros-folha { grid-template-columns: repeat(3, 1fr); }
   .colunas-ctb, .lista-entregas { grid-template-columns: repeat(2, 1fr); }
 }
 

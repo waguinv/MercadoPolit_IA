@@ -250,6 +250,17 @@ def _bloqueios(
                 link=sc.Link(texto="Ir para Fechamento do ponto", destino="ponto_fechamento"),
             )
         )
+    if fech is None or fech.state != "fechado":
+        fim = date.fromordinal(mes.replace(day=28).toordinal() + 4).replace(day=1)
+        pedidos = ts.pedidos_pendentes(db, d.store_id, mes, date.fromordinal(fim.toordinal() - 1))
+        if pedidos:
+            avisos.append(
+                sc.Blocker(
+                    message=f"{pedidos} pedido{'s' if pedidos > 1 else ''} de ajuste do ponto "
+                    "esperando decisão.",
+                    link=sc.Link(texto="Ir para Pedidos de ajuste", destino="ponto_ocorrencias"),
+                )
+            )
     abertas = sum(1 for i in pendencias if i.state == "aberta")
     if abertas:
         bloq.append(

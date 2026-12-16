@@ -14,6 +14,7 @@ from app.api.deps import DbSession, require_roles
 from app.models.user import Role, User
 from app.schemas import accounting as sc
 from app.services import accounting as svc
+from app.services import accounting_indicators as ind
 from app.services.locations import ConflictError, NotFoundError
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
@@ -41,6 +42,12 @@ def _run(fn: Callable[..., Any], *args: Any) -> Any:
 @router.get("/dashboard", response_model=sc.DashboardOut)
 def dashboard(db: DbSession, user: Reader, month: MesQ = None):
     return _run(svc.dashboard, db, user, month)
+
+
+@router.get("/indicators", response_model=sc.PayrollIndicatorsOut)
+def payroll_indicators(db: DbSession, user: Reader, month: MesQ = None):
+    """Indicadores da folha por loja: mês escolhido e tendência de 6 meses (etapa 7.3)."""
+    return _run(ind.payroll, db, user, month)
 
 
 @router.post("/periods", response_model=sc.PeriodOut, status_code=status.HTTP_201_CREATED)
