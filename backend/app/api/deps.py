@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.organization import Organization
-from app.models.user import Role, User
+from app.models.user import PERFIS_ESTOQUE, Role, User
 
 _bearer = HTTPBearer(auto_error=False)
 DbSession = Annotated[Session, Depends(get_db)]
@@ -45,6 +45,20 @@ def require_roles(*roles: Role) -> Callable[[User], User]:
         return user
 
     return checker
+
+
+def only_store_ops(user: CurrentUser) -> User:
+    """Telas de estoque: só os perfis listados (negar por padrão); DP, Funcionário e Contabilidade: 403."""
+    if user.role not in PERFIS_ESTOQUE:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Permissão insuficiente.")
+    return user
+
+
+def block_employee(user: CurrentUser) -> User:
+    """Funcionário só usa as rotas da própria pessoa (`/workforce/me/...`) e o login."""
+    if user.role in (Role.EMPLOYEE, Role.ACCOUNTANT):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Permissão insuficiente.")
+    return user
 
 
 def block_accountant(user: CurrentUser) -> User:

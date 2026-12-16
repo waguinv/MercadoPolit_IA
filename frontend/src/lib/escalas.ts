@@ -26,9 +26,9 @@ export interface Regra {
   source: "padrao" | "organizacao" | "loja" | string; validated: boolean;
 }
 
-/** Ler as telas do módulo: administrador, gerente e auditor. Alterar: administrador e gerente. */
-export const podeVerEscalas = (u: User) => u.role !== "operator";
-export const podeEditarEscalas = (u: User) => u.role === "admin" || u.role === "manager";
+/** Ler as telas do módulo: administrador, gerente, auditor e DP. Alterar: administrador, gerente e DP. */
+export const podeVerEscalas = (u: User) => ["admin", "manager", "auditor", "hr"].includes(u.role);
+export const podeEditarEscalas = (u: User) => ["admin", "manager", "hr"].includes(u.role);
 
 /** 528 → "08:48" */
 export function hhmm(min: number): string {

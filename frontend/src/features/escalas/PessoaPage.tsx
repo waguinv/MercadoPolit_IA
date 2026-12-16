@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 
 import { Avatar, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
-import { useUser } from "../../lib/auth";
+import { gerePessoal, isAdmin, useUser } from "../../lib/auth";
 import { dataBR, duracao, podeEditarEscalas, resumoVinculo, type Pessoa, type Problema, type Setor } from "../../lib/escalas";
 
 import { Problemas, useAcao } from "./comum";
@@ -178,12 +178,14 @@ function Vinculos({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: (avisos: Pro
   );
 }
 
-/** Liga o usuário do app à pessoa: ela passa a ver a própria escala publicada em "Minha escala". Só o administrador. */
+interface LoginLigavel { id: string; full_name: string; email: string; role: string; linked_employee: string | null }
+
+/** Liga o usuário do app à pessoa: ela passa a ver a própria escala e a marcar o ponto. Administrador e DP. */
 function AcessoApp({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promise<void> }) {
   const user = useUser();
-  const admin = user.role === "admin";
+  const admin = gerePessoal(user);
   const usuarios = useLoad(
-    () => (admin ? api<{ id: string; full_name: string; email: string }[]>("/users") : Promise.resolve([])),
+    () => (admin ? api<LoginLigavel[]>("/workforce/linkable-users") : Promise.resolve([])),
     [admin],
   );
   const acao = useAcao();
@@ -193,18 +195,23 @@ function AcessoApp({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promi
   return (
     <Secao marca="usuarios" titulo="Acesso ao app" resumo={ligado ? `Ligada a ${ligado.email}` : "Sem usuário ligado"}>
       <p className="muted small">
-        Com um usuário ligado, a pessoa vê só a própria escala publicada em "Minha escala". Crie o usuário em Configuração, se ainda não existir.
+        Com um usuário ligado, a pessoa vê a própria escala, marca o ponto e vê o próprio espelho. Para quem só usa isso, crie o
+        login com o papel "Funcionário"{isAdmin(user) ? " em Configuração" : " (o administrador cria em Configuração › Usuários)"}.
       </p>
       <label>
         Usuário do app
         <select value={escolhido} onChange={(e) => setEscolhido(e.target.value)}>
           <option value="">Nenhum</option>
-          {usuarios.data?.map((u) => <option key={u.id} value={u.id}>{u.full_name} ({u.email})</option>)}
+          {usuarios.data?.map((u) => (
+            <option key={u.id} value={u.id} disabled={!!u.linked_employee && u.id !== pessoa.user_id}>
+              {u.full_name} ({u.email}){u.linked_employee && u.id !== pessoa.user_id ? ` · já ligado a ${u.linked_employee}` : ""}
+            </option>
+          ))}
         </select>
       </label>
       {acao.erro && <ErrorBox message={acao.erro} />}
       <div className="row">
-        <Link className="botao pequeno" to="/configuracao">Ir para Configuração</Link>
+        {isAdmin(user) && <Link className="botao pequeno" to="/configuracao">Ir para Configuração</Link>}
         <button className="primary grow" disabled={acao.ocupado || escolhido === (pessoa.user_id ?? "")} onClick={() => void acao.rodar(async () => {
           await api(`/workforce/employees/${pessoa.id}/user`, { method: "PUT", body: { user_id: escolhido || null } });
           await aoSalvar();

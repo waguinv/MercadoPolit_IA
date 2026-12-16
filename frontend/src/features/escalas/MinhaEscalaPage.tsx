@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 import { EmptyState, Loaded, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
-import { useUser } from "../../lib/auth";
+import { gerePessoal, useUser } from "../../lib/auth";
 import { dataBR, DIA_LONGO, hhmm, type MinhaEscala } from "../../lib/escalas";
 
 /** ESC-06: a própria escala publicada, no celular. */
@@ -15,8 +15,8 @@ export function MinhaEscalaPage() {
         {(m) => !m.linked ? (
           <>
             <EmptyState icon="escalas" title="Seu usuário não está ligado a uma pessoa da equipe."
-              text="Quem administra o app liga o seu usuário à sua ficha na equipe; depois disso a sua escala aparece aqui." />
-            {user.role === "admin" && <Link className="botao primary" to="/escalas/equipe">Ir para Equipe</Link>}
+              text="O DP ou o administrador liga o seu usuário à sua ficha na equipe; depois disso a sua escala aparece aqui." />
+            {gerePessoal(user) && <Link className="botao primary" to="/escalas/equipe">Ir para Equipe</Link>}
           </>
         ) : m.days.length === 0 ? (
           <EmptyState icon="escalas" title="Nenhuma escala publicada para você nas próximas semanas." />

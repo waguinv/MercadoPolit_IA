@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.organization import Store
-from app.models.user import User
+from app.models.user import Role, User
 from app.models.workforce import WfEmployee, WfSchedule, WfScheduleRevision, WfSector
 from app.schemas import workforce as sc
 from app.services import automation
@@ -330,12 +330,40 @@ def my_schedule(db: Session, user: User) -> sc.MyScheduleOut:
     )
 
 
+def _ligavel(actor: User, alvo: User | None) -> bool:
+    """Login que o ator pode ligar a uma pessoa: mesma organização, ativo, não é da contabilidade e, para quem
+    é restrito a uma loja, só logins dessa loja (o DP de uma loja não mexe em logins de outra)."""
+    return (
+        alvo is not None
+        and alvo.organization_id == actor.organization_id
+        and alvo.is_active
+        and alvo.role != Role.ACCOUNTANT
+        and (actor.store_id is None or alvo.store_id == actor.store_id)
+    )
+
+
+def linkable_users(db: Session, actor: User) -> list[sc.LinkableUser]:
+    """Logins para ligar a uma pessoa da equipe (Configuração cria o login; aqui só se escolhe)."""
+    users = db.scalars(
+        select(User).where(User.organization_id == actor.organization_id).order_by(User.full_name))
+    ligados = {
+        e.user_id: e.full_name
+        for e in db.scalars(select(WfEmployee).where(
+            WfEmployee.organization_id == actor.organization_id, WfEmployee.user_id.is_not(None)))
+    }
+    return [
+        sc.LinkableUser(id=u.id, full_name=u.full_name, email=u.email, role=u.role.value,
+                        linked_employee=ligados.get(u.id))
+        for u in users if _ligavel(actor, u)
+    ]
+
+
 def link_user(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeUserLink) -> WfEmployee:
     """Liga (ou desliga) o usuário do app à pessoa da equipe, para ela ver a própria escala."""
     emp = ws._own(actor, db.get(WfEmployee, employee_id), "Pessoa")
     if data.user_id is not None:
         alvo = db.get(User, data.user_id)
-        if alvo is None or alvo.organization_id != actor.organization_id:
+        if not _ligavel(actor, alvo):
             raise NotFoundError("Usuário não encontrado.")
         outro = db.scalar(select(WfEmployee).where(WfEmployee.user_id == alvo.id, WfEmployee.id != emp.id))
         if outro is not None:

@@ -102,3 +102,9 @@ export const canManage = (u: User) => u.role === "admin" || u.role === "manager"
 export const canCount = (u: User) => u.role !== "auditor";
 export const canReview = (u: User) => u.role !== "operator";
 export const isAdmin = (u: User) => u.role === "admin";
+/** Departamento Pessoal: Escalas e Ponto e Contabilidade, sem estoque. */
+export const ehDP = (u: User) => u.role === "hr";
+/** Telas de estoque (contagem, recebimento, consumo, perdas, devoluções). */
+export const usaEstoque = (u: User) => ["admin", "manager", "operator", "auditor"].includes(u.role);
+/** Regras trabalhistas, ligar login à pessoa da equipe e reabrir o mês do ponto: administrador e DP. */
+export const gerePessoal = (u: User) => u.role === "admin" || u.role === "hr";

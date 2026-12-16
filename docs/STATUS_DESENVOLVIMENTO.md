@@ -582,12 +582,64 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    "Etapa 6.3") → 6.4 assiduidade e ponto (**concluída a parte que não depende de decisão do dono**, ver "Etapa 6.4") →
 6.5 apuração, espelho, fechamento e indicadores (**concluída**, ver "Etapa 6.5") →
    **6.4b n8n e assistente de IA** (**software concluído**, ver "Etapa 6.4b"; falta o dono instalar a chave da IA, escolher o canal
-   de aviso e montar os fluxos no n8n) → **perfis por loja (DP, Funcionário)**, ainda pendentes.
+   de aviso e montar os fluxos no n8n) → **perfis DP e Funcionário** (**concluídos**, ver "Etapa 6.4c"; papéis diferentes por loja
+   para a mesma pessoa e pedidos de ajuste do Funcionário ainda pendentes).
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
    7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16; aguarda o layout oficial, arquivo de exemplo,
    códigos e rubricas da contabilidade) → 7.3 painel completo.
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Etapa 6.4c — Perfis DP e Funcionário: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
+
+Pedido do dono em 2026-12-16 ("sim, comece os perfis DP e Funcionário").
+
+### Entregue
+- Dois papéis novos na coluna de papel do usuário (valores novos, **sem mudar o banco**: nenhuma migração):
+  - **Departamento Pessoal (DP)** (`hr`): Escalas e Ponto inteiro (equipe, turnos, grade, publicação, Hoje, ocorrências, espelho,
+    fechamento, indicadores), mais regras trabalhistas, ligar login à pessoa da equipe e reabrir o mês do ponto (antes só o
+    administrador); Contabilidade como o gerente; assistente de IA (sem configurá-lo). **Não vê o estoque**, usuários, ERP nem
+    Configuração. Com uma loja escolhida, vale só nela (inclusive regras da loja; regra da organização inteira não).
+  - **Funcionário** (`employee`): só "Marcar ponto", "Minha escala" e "Meu espelho". Todas as outras rotas respondem 403 e o app leva
+    qualquer outro endereço para o Início. Sem login ligado à ficha, o Início explica que o DP ou o administrador precisa ligar.
+- Estoque passou a negar por padrão: as rotas de contagem, recebimento, consumo, perdas, devoluções, locais, catálogo e ERP só aceitam
+  administrador, gerente, operador e auditor.
+- **Mudar papel e loja** de um usuário existente (Configuração › Usuários › "Mudar papel"), para transformar um login atual em DP ou
+  Funcionário sem criar outro. O administrador não muda o próprio papel nem a própria loja; auditoria guarda o papel antes e depois.
+- Ligar login à pessoa (Escalas › Equipe › pessoa › Acesso ao app): lista nova `GET /api/v1/workforce/linkable-users` (administrador e
+  DP), só logins ativos da organização, sem os da Contabilidade e, para quem é restrito a uma loja, só os logins dessa loja; login já
+  ligado a outra pessoa aparece desabilitado. O servidor repete a mesma conferência ao salvar.
+- Início por papel: DP vê "Ponto de hoje", "Ocorrências", "Fechamento do mês", "Escalas e equipe" e "Contabilidade" (sem os atalhos e o
+  quadro "Aguardando você" do estoque); Funcionário vê "Marcar ponto", "Minha escala" e "Meu espelho".
+- Configuração › Usuários mostra, ao escolher o papel, o que ele pode fazer em uma frase.
+- Corrigido junto: no "Meu espelho", o aviso de dias para decidir mostrava "Ir para Ocorrências" também para quem não abre essa tela
+  (operador e Funcionário); agora mostra o link só para quem pode e, para os outros, explica que o gestor ou o DP decide.
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 382 aprovados, 16 ignorados (corridas do PostgreSQL); 4 testes novos em `tests/test_perfis.py`
+  (Funcionário só nas rotas da própria pessoa e marcando o próprio ponto; DP lendo e gravando escalas, regras e ligação de login só na
+  própria loja, com Contabilidade e assistente, sem estoque, usuários, cadastro de loja nem configuração da IA; perfis antigos iguais;
+  mudar papel e loja com as travas). `alembic check` sem diferenças (nenhuma migração nova).
+- Quebra proposital (17), cada uma derrubou pelo menos um teste e foi restaurada: estoque aberto a todos, Funcionário nas lojas,
+  Funcionário lendo a equipe, DP sem regras, gerente ligando login, login de outra loja, login da Contabilidade, login de outra
+  organização (passava na primeira rodada: teste reforçado), DP sem Contabilidade, DP sem assistente, DP configurando a IA, lojas sem
+  bloqueio, DP sem gravar na escala (passava na primeira rodada: teste reforçado), admin mudando o próprio papel, loja de outra
+  organização, omitir a loja zerando a loja, papel sem auditoria.
+- Frontend: `npm test` (86, 3 novos das regras de papel) e `npm run build`. Navegador local (dados fictícios), sem erro no console:
+  como admin, "Mudar papel" de um operador para Funcionário e para a Loja Centro e criação de um DP restrito à Loja Centro; como DP,
+  Início sem estoque, endereço de estoque levado ao Início, ligação do Funcionário a uma pessoa (só logins da própria loja na lista e
+  sem o atalho para Configuração), regras com "Trocar valor", painel da Contabilidade; como Funcionário no celular (375 px, sem rolagem
+  lateral), Início com os três atalhos e só "Início" e "Minha conta" no menu, endereço da equipe levado ao Início, ponto e espelho.
+
+### NÃO verificado
+- PostgreSQL (roda no CI) e produção; celular de verdade.
+
+### Decisões e limites
+- **Perfil por loja com papéis diferentes** (a mesma pessoa gestora numa loja e funcionária em outra, item 4 de
+  `docs/MODULO_ESCALAS_PONTO.md`) **não foi feito**: continua um papel por login, com loja opcional. Fica para quando houver mais de
+  uma loja com equipes diferentes.
+- "Pedidos de ajuste" do Funcionário (pedir correção de uma marcação) ainda não existem: a correção continua pelo gestor ou DP em
+  Ocorrências.
 
 ## Etapa 6.4b — n8n e assistente de IA: CONCLUÍDA A PARTE DE SOFTWARE (verificada em SQLite e no navegador local, 2026-12-16)
 

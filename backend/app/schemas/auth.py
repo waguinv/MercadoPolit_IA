@@ -40,6 +40,9 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=12, max_length=256)
+    role: Role | None = None
+    # Só muda se vier no pedido: null = todas as lojas.
+    store_id: UUID | None = None
 
 
 class PasswordChange(BaseModel):

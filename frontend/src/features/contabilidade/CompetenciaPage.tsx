@@ -3,9 +3,9 @@ import { Link, useParams } from "react-router-dom";
 
 import { Badge, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
-import { canManage, isAdmin, useUser } from "../../lib/auth";
+import { isAdmin, useUser } from "../../lib/auth";
 import {
-  AVISO_CONTABILIDADE, ESTADO_ENTREGA, SITUACAO_COMPETENCIA, TOM_ENTREGA, dataCurta, quando, textoPrazo,
+  AVISO_CONTABILIDADE, ESTADO_ENTREGA, SITUACAO_COMPETENCIA, TOM_ENTREGA, dataCurta, podePrepararEntrega, quando, textoPrazo,
   type Competencia,
 } from "../../lib/contabilidade";
 import { newClientKey } from "../../lib/countQueue";
@@ -77,7 +77,7 @@ export function CompetenciaPage() {
               {c.deliveries.length === 0 && <p className="muted">Nenhuma entrega visível para você nesta competência.</p>}
             </div>
 
-            {canManage(user) && c.state !== "fechada" && (
+            {podePrepararEntrega(user) && c.state !== "fechada" && (
               <button disabled={acao.ocupado} onClick={() => void acao.rodar(async () => {
                 await api("/accounting/periods", { method: "POST", body: { month: c.month, client_request_id: pedido } });
                 setPedido(newClientKey());

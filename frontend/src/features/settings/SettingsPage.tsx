@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Avatar, Badge, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useUser } from "../../lib/auth";
-import { formatDate, ROLE, STORE_TIMEZONES } from "../../lib/format";
+import { formatDate, ROLE, ROLE_AJUDA, STORE_TIMEZONES } from "../../lib/format";
 import type { ErpCheck, ErpConnection, ErpConnector, ErpLocation, Location, Role, Store, SyncResult, User } from "../../lib/types";
 
 import { ConsumptionSection } from "./ConsumptionSection";
@@ -371,7 +371,7 @@ function LocationRow({ location, erpLocations, onChanged }: {
 }
 
 // ---------------- Usuários ----------------
-const ROLES: Role[] = ["operator", "manager", "auditor", "admin", "accountant"];
+const ROLES: Role[] = ["operator", "employee", "hr", "manager", "auditor", "admin", "accountant"];
 
 function UsersSection() {
   const state = useLoad(async () => ({
@@ -433,6 +433,7 @@ function UsersSection() {
                     </select>
                   </label>
                 </div>
+                <p className="muted small">{ROLE_AJUDA[form.role]}</p>
                 <div className="row">
                   <button className="voltar" type="button" onClick={() => setAdding(false)}><span aria-hidden>←</span> Voltar</button>
                   <button className="primary grow" disabled={action.busy}>Criar usuário</button>
@@ -452,6 +453,8 @@ function UserRow({ target, stores, onChanged }: { target: User; stores: Store[];
   const [resetting, setResetting] = useState(false);
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(false);
+  const [mudando, setMudando] = useState(false);
+  const [papel, setPapel] = useState({ role: target.role, store_id: target.store_id ?? "" });
   const store = stores.find((s) => s.id === target.store_id)?.name ?? "Todas as lojas";
 
   return (
@@ -482,8 +485,45 @@ function UserRow({ target, stores, onChanged }: { target: User; stores: Store[];
             <button className="primary grow" disabled={action.busy}>Salvar senha</button>
           </div>
         </form>
+      ) : mudando ? (
+        <form className="stack" onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void action.run(async () => {
+            await api(`/users/${target.id}`, { method: "PATCH", body: { role: papel.role, store_id: papel.store_id || null } });
+            setMudando(false);
+            await onChanged();
+          });
+        }}>
+          <div className="row">
+            <label className="grow">
+              Papel
+              <select autoFocus value={papel.role} onChange={(e) => setPapel({ ...papel, role: e.target.value as Role })}>
+                {ROLES.map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}
+              </select>
+            </label>
+            <label className="grow">
+              Loja
+              <select value={papel.store_id} onChange={(e) => setPapel({ ...papel, store_id: e.target.value })}>
+                <option value="">Todas as lojas</option>
+                {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="muted small">{ROLE_AJUDA[papel.role]} Vale a partir da próxima tela que a pessoa abrir.</p>
+          <div className="row">
+            <button className="voltar" type="button" onClick={() => setMudando(false)}><span aria-hidden>←</span> Voltar</button>
+            <button className="primary grow" disabled={action.busy || (papel.role === target.role && papel.store_id === (target.store_id ?? ""))}>
+              Salvar papel
+            </button>
+          </div>
+        </form>
       ) : target.id !== me.id && (
         <div className="acoes">
+          <button className="pequeno" onClick={() => {
+            setSaved(false);
+            setPapel({ role: target.role, store_id: target.store_id ?? "" });
+            setMudando(true);
+          }}>Mudar papel</button>
           <button className="pequeno" onClick={() => {
             setSaved(false);
             setResetting(true);

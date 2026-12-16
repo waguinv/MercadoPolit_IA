@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { EmptyState, ErrorBox, Loaded, Shell, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
-import { useUser } from "../../lib/auth";
+import { gerePessoal, useUser } from "../../lib/auth";
 import { newClientKey } from "../../lib/countQueue";
 import { dataBR, duracao, hhmm } from "../../lib/escalas";
 import { AVISO_PONTO, horaJornada, ROTULO_LOCAL, ROTULO_MARCACAO, type Marcacao, type MeuDia, type TipoMarcacao } from "../../lib/ponto";
@@ -30,8 +30,8 @@ export function MarcarPontoPage() {
         {(d) => !d.linked ? (
           <>
             <EmptyState icon="escalas" title="Seu usuário não está ligado a uma pessoa da equipe."
-              text="Quem administra o app liga o seu usuário à sua ficha na equipe; depois disso você marca o ponto aqui." />
-            {user.role === "admin" && <Link className="botao primary" to="/escalas/equipe">Ir para Equipe</Link>}
+              text="O DP ou o administrador liga o seu usuário à sua ficha na equipe; depois disso você marca o ponto aqui." />
+            {gerePessoal(user) && <Link className="botao primary" to="/escalas/equipe">Ir para Equipe</Link>}
           </>
         ) : <Conteudo d={d} recarregar={dia.reload} />}
       </Loaded>

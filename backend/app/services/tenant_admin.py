@@ -96,6 +96,20 @@ def update_user(db: Session, actor: User, user_id: UUID, data: UserUpdate) -> Us
     if data.is_active is False and user.id == actor.id:
         raise ConflictError("Você não pode desativar o próprio usuário.")
     fields = []
+    details: dict = {}
+    muda_loja = "store_id" in data.model_fields_set and data.store_id != user.store_id
+    muda_papel = data.role is not None and data.role != user.role
+    if (muda_loja or muda_papel) and user.id == actor.id:
+        raise ConflictError("Você não pode mudar o próprio papel nem a própria loja.")
+    if muda_papel:
+        details["role"] = {"before": user.role.value, "after": data.role.value}
+        user.role = data.role
+        fields.append("role")
+    if muda_loja:
+        if data.store_id is not None:
+            get_store(db, actor.organization_id, data.store_id)  # 404 se for de outro tenant
+        user.store_id = data.store_id
+        fields.append("store_id")
     if data.is_active is not None and data.is_active != user.is_active:
         user.is_active = data.is_active
         fields.append("is_active")
@@ -107,6 +121,6 @@ def update_user(db: Session, actor: User, user_id: UUID, data: UserUpdate) -> Us
         refresh_tokens.revoke_user(db, user.id)
     audit.record(db, action="user.updated", organization_id=actor.organization_id,
                  actor_user_id=actor.id, entity_type="user", entity_id=user.id,
-                 details={"fields": fields, "is_active": user.is_active})
+                 details={"fields": fields, "is_active": user.is_active, **details})
     db.commit()
     return user

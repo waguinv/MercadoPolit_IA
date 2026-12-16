@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 
 import { ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
-import { isAdmin, useUser } from "../../lib/auth";
+import { gerePessoal, useUser } from "../../lib/auth";
 import { dataBR, FONTE, ORIGEM, valorRegra, type Regra } from "../../lib/escalas";
 
 import { AbasEscalas, ComLoja, useAcao, useLoja } from "./comum";
 
-/** ESC-02: regras trabalhistas em vigor na loja, de onde vêm e, para o administrador, a troca por outra vigência. */
+/** ESC-02: regras trabalhistas em vigor na loja, de onde vêm e, para o administrador e o DP, a troca por outra vigência. */
 export function RegrasPage() {
   const loja = useLoja();
   return (
@@ -47,7 +47,7 @@ function Regras({ lojaId }: { lojaId: string }) {
                   {r.valid_from ? ` · desde ${dataBR(r.valid_from)}` : ""}
                   {r.source !== "padrao" && !r.validated ? " · ainda não validada" : ""}
                 </span>
-                {isAdmin(user) && !trocando && (
+                {gerePessoal(user) && !trocando && (
                   <button className="pequeno fit" onClick={() => setTrocando(r)}>Trocar valor</button>
                 )}
               </li>
@@ -155,7 +155,7 @@ function Historico({ estado, aoMudar }: {
                     {r.valid_to ? ` até ${dataBR(r.valid_to)}` : " em diante"} · {r.validated ? "validada" : "não validada"}
                   </small>
                 </span>
-                {isAdmin(user) && r.id && (
+                {gerePessoal(user) && r.id && (
                   <div className="acoes">
                     {!r.validated && (
                       <button className="pequeno" disabled={acao.ocupado} onClick={() => void acao.rodar(async () => {

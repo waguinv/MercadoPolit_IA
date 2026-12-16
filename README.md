@@ -130,6 +130,11 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## O que existe na Etapa 6.4c (perfis DP e Funcionário)
+- **DP (Departamento Pessoal):** escalas, ponto, regras, fechamento do mês e Contabilidade, sem estoque; com loja escolhida, só ela.
+- **Funcionário:** só marcar o ponto, ver a própria escala e o próprio espelho.
+- Configuração › Usuários › "Mudar papel" troca o papel e a loja de um login existente; o DP liga o login à pessoa em Escalas › Equipe.
+
 ## O que existe na Etapa 6.4b (n8n e assistente de IA)
 - "Explicar com IA" na grade da escala e "Resumo com IA" nos indicadores: a IA só explica, com os nomes trocados por "Pessoa 1"...
 - Desligado por padrão: precisa da chave no servidor (`infra/deploy/ativar_ia.sh`), do admin ligar e de um limite de gasto do mês.

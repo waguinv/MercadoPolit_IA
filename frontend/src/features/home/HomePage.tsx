@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Icon, Shell, type IconName } from "../../components/ui";
 import { api } from "../../lib/api";
-import { canManage, useAuth, useUser } from "../../lib/auth";
+import { canManage, ehDP, useAuth, usaEstoque, useUser } from "../../lib/auth";
 import { canApprove, type ConsumptionConfig } from "../../lib/consumption";
 import { canApproveLoss } from "../../lib/losses";
 import { canApproveReturn } from "../../lib/returns";
@@ -27,6 +27,15 @@ const ATALHO_MINHA_ESCALA = { to: "/minha-escala", icon: "escalas" as IconName, 
 const ATALHO_CONTABILIDADE = { to: "/contabilidade", icon: "contabilidade" as IconName, titulo: "Contabilidade", texto: "Entregas ao escritório contábil", cor: "contabilidade" };
 
 const ATALHO_ESCALAS = { to: "/escalas/periodos", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Grade, turnos e regras da CLT", cor: "escalas" };
+
+const ATALHO_MEU_ESPELHO = { to: "/ponto/espelho", icon: "contabilidade" as IconName, titulo: "Meu espelho", texto: "Minhas horas do mês", cor: "escalas" };
+
+/** Atalhos a mais do Departamento Pessoal: o dia do ponto e o fechamento do mês. */
+const ATALHOS_DP = [
+  { to: "/escalas/hoje", icon: "ok" as IconName, titulo: "Ponto de hoje", texto: "Quem já chegou e o que falta", cor: "escalas" },
+  { to: "/escalas/ocorrencias", icon: "sino" as IconName, titulo: "Ocorrências", texto: "Atrasos, faltas e correções para decidir", cor: "escalas" },
+  { to: "/escalas/fechamento", icon: "contabilidade" as IconName, titulo: "Fechamento do mês", texto: "Conferir e fechar o ponto", cor: "escalas" },
+];
 
 interface Pendencia {
   to: string;
@@ -61,7 +70,7 @@ function contadores(user: User): Contador[] {
       { endereco: "/receivings?status=draft", to: "/recebimentos", icon: "recebimento", um: "recebimento em andamento", varios: "recebimentos em andamento" },
     );
   }
-  if (user.role !== "auditor") {
+  if (usaEstoque(user) && user.role !== "auditor") {
     lista.push(
       { endereco: "/internal-consumptions?status=needs_correction", to: "/consumo?mostrar=needs_correction", icon: "consumo", um: "consumo para corrigir", varios: "consumos para corrigir" },
       { endereco: "/stock-losses?status=needs_correction", to: "/perdas?mostrar=needs_correction", icon: "perda", um: "perda para corrigir", varios: "perdas para corrigir" },
@@ -112,17 +121,27 @@ export function HomePage() {
   const pendencias = usePendencias(user);
   const primeiroNome = user.full_name.split(" ")[0] ?? user.full_name;
   // Atalho "Minha escala" só para quem está ligado a uma pessoa da equipe; sem rede, a tela segue sem ele.
-  const [ligado, setLigado] = useState(false);
+  const [ligado, setLigado] = useState<boolean | null>(null);
   useEffect(() => {
     let vivo = true;
     api<{ linked: boolean }>("/workforce/me/schedule").then((m) => { if (vivo) setLigado(m.linked); }).catch(() => undefined);
     return () => { vivo = false; };
   }, []);
+  const funcionario = user.role === "employee";
+  // Sem nenhuma lista a conferir (DP e Funcionário), o quadro "Aguardando você" não aparece.
+  const temPendencias = contadores(user).length > 0;
+  const atalhos = [
+    ...(usaEstoque(user) ? ATALHOS : []),
+    ...(ligado ? [ATALHO_PONTO, ATALHO_MINHA_ESCALA, ...(funcionario ? [ATALHO_MEU_ESPELHO] : [])] : []),
+    ...(ehDP(user) ? ATALHOS_DP : []),
+    ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : []),
+    ...(podeVerContabilidade(user) ? [ATALHO_CONTABILIDADE] : []),
+  ];
 
   return (
     <Shell title={`${saudacao(new Date())}, ${primeiroNome}!`} subtitle="O que você quer fazer agora?">
 
-      {pendencias !== "erro" && (pendencias === null || pendencias.length > 0 || user.role !== "auditor") && (
+      {temPendencias && pendencias !== "erro" && (pendencias === null || pendencias.length > 0 || user.role !== "auditor") && (
         <section className="card pendencias" aria-live="polite">
           <h2 className="pendencias__titulo"><Icon name="sino" size={20} /> Aguardando você</h2>
           {pendencias === null && <p className="muted">Procurando o que está pendente…</p>}
@@ -145,8 +164,15 @@ export function HomePage() {
         </section>
       )}
 
+      {funcionario && ligado === false && (
+        <section className="card">
+          <p><strong>Seu login ainda não está ligado à sua ficha na equipe.</strong></p>
+          <p className="muted">Peça ao DP ou ao administrador para ligar. Depois disso aparecem aqui o ponto, a sua escala e o seu espelho.</p>
+        </section>
+      )}
+
       <nav className="atalhos" aria-label="O que fazer">
-        {[...ATALHOS, ...(ligado ? [ATALHO_PONTO, ATALHO_MINHA_ESCALA] : []), ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : []), ...(podeVerContabilidade(user) ? [ATALHO_CONTABILIDADE] : [])].map((a) => (
+        {atalhos.map((a) => (
           <Link key={a.to} to={a.to} className={`atalho atalho--${a.cor}`}>
             <span className="atalho__icone"><Icon name={a.icon} size={30} /></span>
             <span className="atalho__titulo">{a.titulo}</span>

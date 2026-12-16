@@ -57,7 +57,7 @@ RUBRICAS = [
     ("abonos", "Abonos"),
 ]
 TIPOS_ARQUIVO = {"conferencia_ponto": "Planilha de conferência do ponto (CSV)"}
-ESCRITA = (Role.ADMIN, Role.MANAGER)
+ESCRITA = (Role.ADMIN, Role.MANAGER, Role.HR)
 EDITA_ENTREGA = ("em_preparacao", "em_conferencia")
 
 

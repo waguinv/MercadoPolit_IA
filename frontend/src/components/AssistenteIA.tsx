@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 
 import { api, errorMessage } from "../lib/api";
 import { dolar, type RespostaIA, type SituacaoIA } from "../lib/assistente";
-import { canManage, useUser } from "../lib/auth";
+import { useUser } from "../lib/auth";
+import { podeEditarEscalas } from "../lib/escalas";
 import { Secao, useLoad } from "./ui";
 
 /**
@@ -18,14 +19,14 @@ export function AssistenteIA({ titulo, explicacao, botao, pedir }: {
 }) {
   const user = useUser();
   const situacao = useLoad(
-    () => (canManage(user) ? api<SituacaoIA>("/assistant/status") : Promise.resolve(null)),
+    () => (podeEditarEscalas(user) ? api<SituacaoIA>("/assistant/status") : Promise.resolve(null)),
     [user.id],
   );
   const [resposta, setResposta] = useState<RespostaIA | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const s = situacao.data;
-  if (!canManage(user) || !s) return null;
+  if (!podeEditarEscalas(user) || !s) return null;
 
   async function rodar() {
     setOcupado(true);

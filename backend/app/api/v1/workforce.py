@@ -21,9 +21,10 @@ from app.services import workforce_timesheet as ts
 from app.services.locations import NotFoundError
 
 router = APIRouter(tags=["workforce"])
-Reader = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.AUDITOR))]
-Writer = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER))]
-Admin = Annotated[User, Depends(require_roles(Role.ADMIN))]
+Reader = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.AUDITOR, Role.HR))]
+Writer = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.HR))]
+# Regras, ligação de login à pessoa e reabertura do mês: administrador e Departamento Pessoal.
+Admin = Annotated[User, Depends(require_roles(Role.ADMIN, Role.HR))]
 
 
 def _run(fn: Callable[..., Any], *args: Any) -> Any:
@@ -311,6 +312,12 @@ def mural(
 def my_schedule(db: DbSession, user: CurrentUser):
     """Escala publicada da própria pessoa (qualquer perfil, desde que ligado a uma pessoa da equipe)."""
     return pub.my_schedule(db, user)
+
+
+@router.get("/workforce/linkable-users", response_model=list[sc.LinkableUser])
+def linkable_users(db: DbSession, actor: Admin):
+    """Logins que podem ser ligados a uma pessoa da equipe (administrador e DP)."""
+    return pub.linkable_users(db, actor)
 
 
 @router.put("/workforce/employees/{employee_id}/user", response_model=sc.EmployeeOut)

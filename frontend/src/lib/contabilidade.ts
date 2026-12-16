@@ -94,11 +94,13 @@ export const UNIDADES: Record<string, string> = {
 };
 
 export const PAPEL_MENSAGEM: Record<string, string> = {
-  accountant: "Contabilidade", admin: "Empresa", manager: "Empresa", auditor: "Empresa",
+  accountant: "Contabilidade", admin: "Empresa", manager: "Empresa", auditor: "Empresa", hr: "Empresa",
 };
 
 export const ehContador = (u: User) => u.role === "accountant";
-export const podeVerContabilidade = (u: User) => u.role !== "operator";
+export const podeVerContabilidade = (u: User) => ["admin", "manager", "auditor", "hr"].includes(u.role);
+/** Abrir a competência e preparar a entrega: administrador, gerente e DP. */
+export const podePrepararEntrega = (u: User) => ["admin", "manager", "hr"].includes(u.role);
 
 /** Para onde leva cada "Ir para…" vindo do servidor. */
 export function rotaDoCaminho(c: Caminho, mes: string, entregaId?: string): string {

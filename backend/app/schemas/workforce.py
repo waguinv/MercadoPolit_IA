@@ -499,6 +499,16 @@ class MyScheduleOut(BaseModel):
     days: list[MyDay] = []
 
 
+class LinkableUser(BaseModel):
+    """Login que pode ser ligado a uma pessoa da equipe (quem é restrito a uma loja vê só os dessa loja)."""
+
+    id: UUID
+    full_name: str
+    email: str
+    role: str
+    linked_employee: str | None
+
+
 class EmployeeUserLink(BaseModel):
     user_id: UUID | None
 

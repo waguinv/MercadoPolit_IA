@@ -41,7 +41,7 @@ import { EntregaPage } from "./features/contabilidade/EntregaPage";
 import { PainelPage } from "./features/contabilidade/PainelPage";
 import { ehContador, podeVerContabilidade } from "./lib/contabilidade";
 import { podeVerEscalas } from "./lib/escalas";
-import { AuthProvider, isAdmin, useAuth } from "./lib/auth";
+import { AuthProvider, isAdmin, useAuth, usaEstoque } from "./lib/auth";
 import "./tokens.css";
 import "./styles.css";
 
@@ -62,20 +62,22 @@ function App() {
       </Routes>
     );
   }
+  // DP e Funcionário não usam o estoque: essas telas nem existem para eles (o servidor também recusa).
+  const estoque = usaEstoque(user);
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/inventario" element={<SessionsPage />} />
-      <Route path="/sessoes/:sessionId" element={<SessionPage />} />
-      <Route path="/sessoes/:sessionId/itens/:itemId" element={<ItemPage />} />
-      <Route path="/recebimentos" element={<ReceivingsPage />} />
-      <Route path="/recebimentos/:receivingId" element={<ReceivingPage />} />
-      <Route path="/consumo" element={<ConsumptionsPage />} />
-      <Route path="/consumo/:consumptionId" element={<ConsumptionPage />} />
-      <Route path="/perdas" element={<LossesPage />} />
-      <Route path="/perdas/:lossId" element={<LossPage />} />
-      <Route path="/devolucoes" element={<ReturnsPage />} />
-      <Route path="/devolucoes/:returnId" element={<ReturnPage />} />
+      {estoque && <Route path="/inventario" element={<SessionsPage />} />}
+      {estoque && <Route path="/sessoes/:sessionId" element={<SessionPage />} />}
+      {estoque && <Route path="/sessoes/:sessionId/itens/:itemId" element={<ItemPage />} />}
+      {estoque && <Route path="/recebimentos" element={<ReceivingsPage />} />}
+      {estoque && <Route path="/recebimentos/:receivingId" element={<ReceivingPage />} />}
+      {estoque && <Route path="/consumo" element={<ConsumptionsPage />} />}
+      {estoque && <Route path="/consumo/:consumptionId" element={<ConsumptionPage />} />}
+      {estoque && <Route path="/perdas" element={<LossesPage />} />}
+      {estoque && <Route path="/perdas/:lossId" element={<LossPage />} />}
+      {estoque && <Route path="/devolucoes" element={<ReturnsPage />} />}
+      {estoque && <Route path="/devolucoes/:returnId" element={<ReturnPage />} />}
       <Route path="/conta" element={<AccountPage />} />
       {podeVerEscalas(user) && <Route path="/escalas" element={<EscalasPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/periodos" element={<PeriodosPage />} />}

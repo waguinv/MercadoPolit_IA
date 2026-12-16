@@ -14,6 +14,14 @@ class Role(enum.StrEnum):
     AUDITOR = "auditor"
     # Escritório contábil: só o módulo Contabilidade (painel, entregas, arquivos e pendências).
     ACCOUNTANT = "accountant"
+    # Departamento Pessoal: Escalas e Ponto (equipe, regras, ponto, fechamento) e Contabilidade; sem estoque.
+    HR = "hr"
+    # Funcionário: só a própria escala, o próprio ponto e o próprio espelho.
+    EMPLOYEE = "employee"
+
+
+# Quem usa as telas de estoque (contagem, recebimento, consumo, perdas, devoluções, ERP).
+PERFIS_ESTOQUE = (Role.ADMIN, Role.MANAGER, Role.OPERATOR, Role.AUDITOR)
 
 
 class User(IdMixin, TimestampMixin, Base):

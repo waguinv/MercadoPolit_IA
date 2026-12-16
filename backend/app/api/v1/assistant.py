@@ -22,7 +22,7 @@ from app.services.locations import ConflictError, NotFoundError
 
 router = APIRouter(tags=["assistant"], dependencies=[Depends(block_accountant)])
 service_router = APIRouter(prefix="/automation", tags=["automation"])
-User_ = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER))]
+User_ = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.HR))]
 Admin = Annotated[User, Depends(require_roles(Role.ADMIN))]
 
 

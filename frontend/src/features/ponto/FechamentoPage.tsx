@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { Badge, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
-import { useUser } from "../../lib/auth";
+import { gerePessoal, useUser } from "../../lib/auth";
 import { newClientKey } from "../../lib/countQueue";
 import { podeEditarEscalas } from "../../lib/escalas";
 import { AVISO_PONTO, hojeISO, horas, mesAnterior, mesDe, nomeMes, type Fechamento, type Mes } from "../../lib/ponto";
@@ -38,7 +38,7 @@ export function FechamentoPage() {
 function Conteudo({ lojaId, mes }: { lojaId: string; mes: string }) {
   const user = useUser();
   const pode = podeEditarEscalas(user);
-  const admin = user.role === "admin";
+  const admin = gerePessoal(user);
   const dados = useLoad(() => api<Mes>(`/stores/${lojaId}/workforce/months/${mes}`), [lojaId, mes]);
   const acao = useAcao();
   const [conferi, setConferi] = useState(false);
@@ -130,7 +130,7 @@ function Conteudo({ lojaId, mes }: { lojaId: string; mes: string }) {
                   </div>
                 </>
               )}
-              {!admin && <p className="muted small">Para mudar algo deste mês, quem administra o app reabre o fechamento.</p>}
+              {!admin && <p className="muted small">Para mudar algo deste mês, o administrador ou o DP reabre o fechamento.</p>}
             </section>
           )}
 

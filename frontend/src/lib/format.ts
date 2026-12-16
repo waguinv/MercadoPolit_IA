@@ -96,4 +96,17 @@ export const ROLE: Record<string, string> = {
   operator: "Operador",
   auditor: "Auditor",
   accountant: "Contabilidade",
+  hr: "Departamento Pessoal (DP)",
+  employee: "Funcionário",
+};
+
+/** O que cada papel pode fazer, em uma frase, para quem cria o usuário. */
+export const ROLE_AJUDA: Record<string, string> = {
+  admin: "Tudo, inclusive Configuração e usuários.",
+  manager: "Estoque, aprovações, escalas e ponto da equipe.",
+  operator: "Contagem, recebimento, consumo, perdas e devoluções; e o próprio ponto, se estiver ligado à equipe.",
+  auditor: "Só consulta.",
+  accountant: "Só o módulo Contabilidade (escritório contábil).",
+  hr: "Escalas e Ponto (equipe, regras, ocorrências, fechamento) e Contabilidade. Não vê o estoque.",
+  employee: "Só a própria escala, o próprio ponto e o próprio espelho. Depois de criar, ligue o login à pessoa em Escalas › Equipe.",
 };

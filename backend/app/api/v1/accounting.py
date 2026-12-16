@@ -17,9 +17,11 @@ from app.services import accounting as svc
 from app.services.locations import ConflictError, NotFoundError
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
-Reader = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.AUDITOR, Role.ACCOUNTANT))]
-Writer = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER))]
-Talker = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT))]
+Reader = Annotated[
+    User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.AUDITOR, Role.ACCOUNTANT, Role.HR))
+]
+Writer = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.HR))]
+Talker = Annotated[User, Depends(require_roles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.HR))]
 Admin = Annotated[User, Depends(require_roles(Role.ADMIN))]
 MesP = Annotated[str, Path(pattern=r"^20[2-9][0-9]-(0[1-9]|1[0-2])$")]
 MesQ = Annotated[str | None, Query(pattern=r"^20[2-9][0-9]-(0[1-9]|1[0-2])$")]

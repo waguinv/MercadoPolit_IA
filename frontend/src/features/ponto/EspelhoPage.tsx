@@ -2,7 +2,8 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { Badge, EmptyState, Loaded, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
-import { dataBR, type Pessoa } from "../../lib/escalas";
+import { useUser } from "../../lib/auth";
+import { dataBR, podeVerEscalas, type Pessoa } from "../../lib/escalas";
 import {
   AVISO_PONTO, hojeISO, horas, mesAnterior, mesDe, nomeMes, SITUACAO_ESPELHO,
   type DiaEspelho, type Espelho, type Totais,
@@ -94,6 +95,7 @@ export function ResumoTotais({ t }: { t: Totais }) {
 }
 
 function VerEspelho({ e }: { e: Espelho }) {
+  const user = useUser();
   const visiveis = e.days.filter((d) => d.status !== "sem_escala" || d.punches.length > 0);
   const semEscala = e.days.length - visiveis.length;
   return (
@@ -105,7 +107,9 @@ function VerEspelho({ e }: { e: Espelho }) {
         {e.totals.pending > 0 && (
           <span className="notice warn">
             {e.totals.pending} dia(s) para decidir ou corrigir: ficam fora das horas até a decisão.{" "}
-            <Link to={`/escalas/ocorrencias?inicio=${e.month}-01&fim=${ultimoDia(e.month)}`}>Ir para Ocorrências</Link>
+            {podeVerEscalas(user)
+              ? <Link to={`/escalas/ocorrencias?inicio=${e.month}-01&fim=${ultimoDia(e.month)}`}>Ir para Ocorrências</Link>
+              : "O gestor ou o DP decide esses dias; depois eles entram nas horas."}
           </span>
         )}
       </section>
