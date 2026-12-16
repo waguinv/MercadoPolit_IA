@@ -33,6 +33,7 @@ from app.models.workforce import (
     WfEmployeeSkill,
     WfHistoryDay,
     WfHoliday,
+    WfMonthClosing,
     WfOccurrence,
     WfPunch,
     WfRule,
@@ -52,6 +53,7 @@ __all__ = [
     "RefreshToken", "Role", "SessionStatus", "StockLocation", "StockLoss", "Store", "UnitReference", "User",
     "WfAssignment", "WfContract", "WfDayLimit", "WfDemand",
     "WfEmployee", "WfEmployeeSkill", "WfHistoryDay", "WfHoliday",
+    "WfMonthClosing",
     "WfOccurrence", "WfPunch", "WfRule", "WfSchedule",
     "WfScheduleRevision", "WfSector", "WfShiftTemplate", "WfSubstitution",
 ]

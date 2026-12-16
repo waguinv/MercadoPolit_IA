@@ -38,6 +38,8 @@ interface Options {
   body?: unknown;
   anonymous?: boolean;
   timeoutMs?: number;
+  /** Devolve o corpo como texto (ex.: planilha CSV), não como JSON. */
+  texto?: boolean;
 }
 
 async function send(path: string, options: Options): Promise<Response> {
@@ -93,6 +95,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
   response = response as Response;
   if (response.status === 204) return undefined as T;
+  if (options.texto && response.ok) return (await response.text()) as T;
   const data = await response.json().catch(() => null);
   if (response.ok) return data as T;
   if (response.status === 401 && !options.anonymous) onAuthExpired();

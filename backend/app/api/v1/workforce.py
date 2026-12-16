@@ -1,4 +1,4 @@
-"""Rotas do módulo Escalas e Ponto (etapas 6.1 a 6.4).
+"""Rotas do módulo Escalas e Ponto (etapas 6.1 a 6.5).
 
 Leitura: admin, gerente e auditor. Escrita: admin e gerente.
 Regras trabalhistas: só o admin cria, valida ou encerra."""
@@ -8,7 +8,7 @@ from datetime import date
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.models.user import Role, User
@@ -17,6 +17,7 @@ from app.services import workforce as svc
 from app.services import workforce_attendance as att
 from app.services import workforce_publish as pub
 from app.services import workforce_schedule as sched
+from app.services import workforce_timesheet as ts
 from app.services.locations import NotFoundError
 
 router = APIRouter(tags=["workforce"])
@@ -368,3 +369,54 @@ def occurrences(store_id: UUID, db: DbSession, user: Reader, start: date, end: d
 def decide(store_id: UUID, body: sc.OccurrenceIn, db: DbSession, actor: Writer):
     """Decisão do gestor sobre a jornada (atraso, falta, correção). Não altera marcações nem a escala."""
     return att.occurrence_view(_run(att.decide, db, actor, store_id, body))
+
+
+# ---------- etapa 6.5: espelho, fechamento do mês e indicadores ----------
+
+MesQ = Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="Mês no formato AAAA-MM")]
+MesP = Annotated[str, Path(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+
+
+@router.get("/workforce/me/timesheet", response_model=sc.TimesheetOut)
+def my_timesheet(db: DbSession, user: CurrentUser, month: MesQ):
+    """Espelho do mês da própria pessoa."""
+    return _run(ts.my_timesheet, db, user, month)
+
+
+@router.get("/stores/{store_id}/workforce/timesheet/{employee_id}", response_model=sc.TimesheetOut)
+def timesheet(store_id: UUID, employee_id: UUID, db: DbSession, user: Reader, month: MesQ):
+    return _run(ts.timesheet, db, user, store_id, employee_id, month)
+
+
+@router.get("/stores/{store_id}/workforce/months/{month}", response_model=sc.MonthOut)
+def month_view(store_id: UUID, month: MesP, db: DbSession, user: Reader):
+    """Totais do mês por pessoa, o que impede o fechamento e o histórico de fechamentos."""
+    return _run(ts.month_view, db, user, store_id, month)
+
+
+@router.post("/stores/{store_id}/workforce/closings", response_model=sc.ClosingOut, status_code=201)
+def close_month(store_id: UUID, body: sc.ClosingIn, db: DbSession, actor: Writer):
+    """Fecha o mês do ponto: grava a fotografia dos totais. Só sem pendências e depois do fim do mês."""
+    return ts.closing_view(_run(ts.close_month, db, actor, store_id, body))
+
+
+@router.post("/stores/{store_id}/workforce/months/{month}/reopen", response_model=sc.ClosingOut)
+def reopen_month(store_id: UUID, month: MesP, body: sc.ReopenIn, db: DbSession, actor: Admin):
+    """Reabre o mês fechado (só admin, com motivo). A versão fechada fica guardada."""
+    return ts.closing_view(_run(ts.reopen_month, db, actor, store_id, month, body))
+
+
+@router.get("/stores/{store_id}/workforce/months/{month}/csv")
+def closing_csv(store_id: UUID, month: MesP, db: DbSession, user: Reader):
+    """Planilha de conferência (CSV ;) da versão fechada do mês."""
+    texto, nome = _run(ts.closing_csv, db, user, store_id, month)
+    return Response(
+        content=texto.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{nome}"'},
+    )
+
+
+@router.get("/stores/{store_id}/workforce/indicators", response_model=sc.IndicatorsOut)
+def indicators(store_id: UUID, db: DbSession, user: Reader, start: date, end: date):
+    return _run(ts.indicators, db, user, store_id, start, end)

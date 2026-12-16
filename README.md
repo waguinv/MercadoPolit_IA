@@ -125,6 +125,11 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Ocorrências: o gestor decide atraso, falta ou correção de ponto; marcação nunca é apagada e nada vai para a folha automaticamente.
 - Não substitui o registro de ponto oficial (Portaria MTP 671/2021).
 
+## O que existe na Etapa 6.5 (Ponto: apuração e fechamento)
+- Espelho de ponto do mês (gestor e a própria pessoa), com horas além do previsto, em folga ou feriado, noturnas e faltas.
+- Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
+- Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
+
 ## Suporte: códigos de tela
 - Cada tela tem um código fixo no padrão de suporte SysOrdem (`MPI-INV-02`), definido em `frontend/src/lib/telas.ts`.
   Rota nova sem código faz o teste `telas.test.ts` falhar; códigos nunca mudam nem são reaproveitados.

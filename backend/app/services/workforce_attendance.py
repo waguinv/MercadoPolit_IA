@@ -27,6 +27,7 @@ from app.models.user import User
 from app.models.workforce import (
     WfDemand,
     WfEmployee,
+    WfMonthClosing,
     WfOccurrence,
     WfPunch,
     WfSchedule,
@@ -128,6 +129,25 @@ def _published_on(db: Session, store_id: UUID, day: date) -> tuple[WfSchedule, W
         return None
     rev = ws.latest_revision(db, s.id)
     return (s, rev) if rev is not None else None
+
+
+def mes_fechado(db: Session, store_id: UUID, day: date) -> WfMonthClosing | None:
+    """Fechamento em vigor do mês do dia (a última versão, se estiver fechada)."""
+    ultimo = db.scalar(
+        select(WfMonthClosing)
+        .where(WfMonthClosing.store_id == store_id, WfMonthClosing.month == day.replace(day=1))
+        .order_by(WfMonthClosing.version.desc())
+        .limit(1)
+    )
+    return ultimo if ultimo is not None and ultimo.state == "fechado" else None
+
+
+def exige_mes_aberto(db: Session, store_id: UUID, day: date) -> None:
+    if mes_fechado(db, store_id, day) is not None:
+        raise ConflictError(
+            f"O ponto de {day:%m/%Y} está fechado. "
+            "Para mudar algo desse mês, reabra o fechamento (com motivo)."
+        )
 
 
 def _punch_out(store: Store, p: WfPunch) -> sc.PunchOut:
@@ -735,6 +755,7 @@ def substitute(db: Session, actor: User, store_id: UUID, data: sc.SubstitutionIn
     if not data.accepted:
         raise ws._violation("Confirme que a pessoa aceitou cobrir antes de registrar.")
     dia = _dia_para_cobrir(db, actor, store_id, data.day)
+    exige_mes_aberto(db, dia.store.id, data.day)
     ws._sector_of_store(db, dia.store.id, data.sector_id)
     if data.absent_employee_id is not None and data.absent_employee_id not in dia.emps:
         raise NotFoundError("Pessoa não encontrada.")
@@ -823,6 +844,7 @@ def decide(db: Session, actor: User, store_id: UUID, data: sc.OccurrenceIn) -> W
     emp = db.get(WfEmployee, data.employee_id)
     if emp is None or emp.organization_id != actor.organization_id or emp.store_id != store.id:
         raise NotFoundError("Pessoa não encontrada.")
+    exige_mes_aberto(db, store.id, data.day)
     if data.day > _hoje(store):
         raise ws._violation("Não dá para registrar ocorrência de um dia que ainda não chegou.")
     if data.kind in ("atraso", "saida_antecipada") and data.minutes is None:

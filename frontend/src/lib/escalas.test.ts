@@ -58,5 +58,9 @@ describe("horários da escala", () => {
     expect(telaDoEndereco("/ponto")?.codigo).toBe("PON-01");
     expect(telaDoEndereco("/escalas/hoje")?.codigo).toBe("PON-02");
     expect(telaDoEndereco("/escalas/ocorrencias")?.codigo).toBe("PON-03");
+    expect(telaDoEndereco("/escalas/espelho")?.codigo).toBe("PON-04");
+    expect(telaDoEndereco("/escalas/fechamento")?.codigo).toBe("PON-05");
+    expect(telaDoEndereco("/escalas/indicadores")?.codigo).toBe("PON-06");
+    expect(telaDoEndereco("/ponto/espelho")?.codigo).toBe("PON-07");
   });
 });

@@ -580,10 +580,53 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 5. **Módulo Escalas e Ponto** (pedido do dono em 2026-12-15), módulo isolado dentro do MercadoPilot: 6.1 base (**concluída**, ver
    "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → 6.3 motor OR-Tools e publicação (**concluída**, ver
    "Etapa 6.3") → 6.4 assiduidade e ponto (**concluída a parte que não depende de decisão do dono**, ver "Etapa 6.4") →
-   **6.4b n8n, assistente de IA e perfis de acesso** (aguardam o dono: conta e limite da API de IA, canal de aviso, n8n na mesma VPS)
-   → 6.5 indicadores e fechamento. Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
+6.5 apuração, espelho, fechamento e indicadores (**concluída**, ver "Etapa 6.5") →
+   **6.4b n8n, assistente de IA e perfis de acesso** (aguardam o dono: conta e limite da API de IA, canal de aviso, n8n na mesma VPS).
+   Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
    Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
+
+## Etapa 6.5 — Ponto: apuração, espelho, fechamento do mês e indicadores: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
+
+### Entregue
+- Serviço `backend/app/services/workforce_timesheet.py`; tabela `wf_month_closings` (migração 0017, só cria tabela).
+- **Apuração** dia a dia, só em quantidades: previsto, trabalhado, além do previsto em dia normal, horas em folga ou feriado (separadas,
+  para a contabilidade aplicar 50%/100% conforme contrato e convenção), noturno de 22h a 5h com o equivalente em hora reduzida (CLT
+  art. 73), a menos que o previsto, saldo do período, faltas por tipo e atrasos. Vale o horário corrigido pelo gestor. Tolerância da
+  CLT art. 58 § 1º (até a tolerância por marcação e o dobro no dia; passou, conta tudo). Sem marcação de intervalo, vale o previsto
+  (pré-assinalado), com aviso. Alerta de mais de 2h além do previsto no dia (art. 59) e de marcação fora do raio.
+- Dia com marcação faltando ou entrada sem decisão fica **fora** das horas e conta como pendência; dia sem escala publicada aparece como
+  "Sem escala" (não como folga) e não entra na cobertura nem na pontualidade.
+- **Espelho** (`PON-04`, `/escalas/espelho`) para o gestor e **Meu espelho** (`PON-07`, `/ponto/espelho`) para a própria pessoa.
+- **Fechamento do mês** (`PON-05`, `/escalas/fechamento`): totais da loja e por pessoa; só fecha depois do fim do mês e sem pendências;
+  grava a fotografia dos totais com assinatura SHA-256; planilha CSV de conferência (`;`, horas em H:MM) só do mês fechado. Com o mês
+  fechado são recusadas decisões, coberturas e correções de escala daqueles dias. Reabrir: só admin, com motivo; fechar de novo gera
+  nova versão e a anterior fica no histórico. Auditoria sem dados pessoais.
+- **Indicadores** (`PON-06`, `/escalas/indicadores`), com fórmula, numerador e denominador à vista: cobertura mínima planejada e
+  realizada (limitada à demanda da faixa; excesso não compensa falta), pontualidade, minutos descobertos, faltas por tipo, pendências,
+  coberturas e horas; por setor. Sem base: "Sem dados".
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 363 passaram, 16 ignorados (PostgreSQL, no CI); 4 testes novos em `tests/test_workforce_timesheet.py`
+  (espelho com tolerância, extras, noturno com saída depois da meia-noite, folga, intervalo pré-assinalado, correção, faltas e totais;
+  fechamento com bloqueios, idempotência, trava do mês, CSV, reabertura e nova versão; indicadores e "Sem dados"; isolamento e permissões).
+- Migração 0017: upgrade, `alembic check` sem diferenças, downgrade para 0016 e upgrade de novo.
+- Quebra proposital (18), cada uma derrubou pelo menos um teste e foi restaurada: tolerância, faixa noturna (passava na primeira rodada:
+  teste reforçado com jornada que cruza a meia-noite), folga separada, jornada incompleta, pendência e fim do mês bloqueando o fechamento,
+  decisão e correção de escala em mês fechado, idempotência, reabrir só admin, "Sem dados", pontualidade, intervalo pré-assinalado, falta
+  sem horas, CSV só do mês fechado, pessoa de outra loja, fechar duas vezes, nova versão.
+- Frontend: `npm test` (75) e `npm run build`. Navegador local (dados fictícios), celular e computador: Fechamento, Espelho, Indicadores
+  e Meu espelho abriram sem erro no console. Ajustes feitos depois de ver no navegador: dia sem escala deixou de aparecer como "Folga" e
+  folgas futuras voltaram a aparecer.
+
+### NÃO verificado
+- PostgreSQL (roda no CI) e produção; fechar, reabrir e baixar o CSV pelo navegador (cobertos pelos testes da API; o cadastro local não
+  tem mês encerrado); abrir o CSV no Excel; desempenho com as 14 pessoas reais (a apuração recalcula o mês a cada abertura).
+
+### Decisões e limites
+- Percentuais (50%/100%), DSR, descontos e banco de horas são da contabilidade; o saldo é só trabalhado − previsto do período.
+- Prorrogação do noturno depois das 5h (Súmula 60 do TST) e o tempo até a substituição ainda não entram nos números.
+- O arquivo no layout do Domínio é a etapa 7.2 e depende dos materiais pedidos à contabilidade.
 
 ## Etapa 6.4 — Ponto: marcação pelo celular, tela Hoje, ocorrências e cobertura: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-15)
 

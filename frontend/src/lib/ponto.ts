@@ -126,3 +126,72 @@ export function somaDias(iso: string, n: number): string {
   const [a, m, d] = iso.split("-").map(Number);
   return hojeISO(new Date(a, m - 1, d + n));
 }
+
+// ---------- etapa 6.5: espelho, fechamento do mês e indicadores
+
+export interface Totais {
+  planned_minutes: number; worked_minutes: number; extra_minutes: number; special_minutes: number;
+  night_minutes: number; night_reduced_minutes: number; short_minutes: number; balance_minutes: number;
+  days_worked: number; faltas_injustificadas: number; faltas_justificadas: number; faltas_em_analise: number;
+  atrasos: number; pending: number;
+}
+export interface DiaEspelho {
+  day: string; holiday: string | null; planned: string; planned_minutes: number; punches: string[];
+  status: "ok" | "falta" | "pendente" | "incompleta" | "em_andamento" | "aguardando" | "futuro" | "folga" | "sem_escala";
+  status_text: string; worked_minutes: number | null; diff_minutes: number | null; extra_minutes: number;
+  special_minutes: number; special_reason: "feriado" | "folga" | null; night_minutes: number;
+  night_reduced_minutes: number; short_minutes: number; decisions: string[]; alerts: string[];
+}
+export interface Espelho {
+  store_id: string; store_name: string; employee_id: string; full_name: string; month: string; closed: boolean;
+  tolerance_minutes: number; days: DiaEspelho[]; totals: Totais; notes: string[];
+}
+export interface Fechamento {
+  id: string; month: string; version: number; state: "fechado" | "reaberto"; people: number; content_hash: string;
+  closed_at: string; reopened_at: string | null; reopen_reason: string | null;
+}
+export interface Mes {
+  store_id: string; store_name: string; month: string; ended: boolean; can_close: boolean; blockers: string[];
+  warnings: string[]; people: { employee_id: string; full_name: string; totals: Totais }[]; totals: Totais;
+  closing: Fechamento | null; history: Fechamento[];
+}
+export interface Indicador { value: number | null; numerator: number; denominator: number; formula: string }
+export interface Indicadores {
+  store_id: string; store_name: string; start: string; end: string; closed_days: number;
+  coverage_planned: Indicador; coverage_actual: Indicador; punctuality: Indicador; uncovered_minutes: number;
+  pending: number; substitutions: number; totals: Totais;
+  sectors: { sector_id: string; sector_name: string; coverage_planned: Indicador; coverage_actual: Indicador; uncovered_minutes: number }[];
+  notes: string[];
+}
+
+/** Minutos em horas "H:MM" (com sinal quando negativo), como a contabilidade lança. */
+export function horas(min: number): string {
+  const h = Math.floor(Math.abs(min) / 60);
+  const m = Math.abs(min) % 60;
+  return `${min < 0 ? "-" : ""}${h}:${String(m).padStart(2, "0")}`;
+}
+
+/** Mês "AAAA-MM" de uma data ISO, e o mês anterior. */
+export const mesDe = (iso: string) => iso.slice(0, 7);
+export function mesAnterior(mes: string): string {
+  const [a, m] = mes.split("-").map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+export function nomeMes(mes: string): string {
+  const [a, m] = mes.split("-").map(Number);
+  const nome = new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
+  return `${nome} de ${a}`;
+}
+export const valorIndicador = (i: Indicador) => (i.value === null ? "Sem dados" : `${i.value.toLocaleString("pt-BR")}%`);
+
+export const SITUACAO_ESPELHO: Record<DiaEspelho["status"], { label: string; tom: string }> = {
+  ok: { label: "Apurado", tom: "approved" },
+  falta: { label: "Falta", tom: "rejected" },
+  pendente: { label: "Para decidir", tom: "in_review" },
+  incompleta: { label: "Incompleta", tom: "in_review" },
+  em_andamento: { label: "Em andamento", tom: "open" },
+  aguardando: { label: "Aguardando", tom: "closed" },
+  futuro: { label: "A seguir", tom: "closed" },
+  folga: { label: "Folga", tom: "closed" },
+  sem_escala: { label: "Sem escala", tom: "closed" },
+};

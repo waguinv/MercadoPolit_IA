@@ -349,3 +349,35 @@ class WfSubstitution(IdMixin, Base):
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     client_request_id: Mapped[str] = mapped_column(String(64))
+
+
+class WfMonthClosing(IdMixin, Base):
+    """Fechamento do mês do ponto de uma loja (etapa 6.5): fotografia dos totais apurados por pessoa.
+
+    Nunca é apagado nem sobrescrito. Reabrir marca a versão como reaberta (com motivo); fechar de novo grava
+    outra versão. Com o mês fechado, decisões, coberturas e correções de escala daqueles dias
+    são recusadas."""
+
+    __tablename__ = "wf_month_closings"
+    __table_args__ = (
+        UniqueConstraint("store_id", "month", "version", name="uq_wf_closing_version"),
+        UniqueConstraint("organization_id", "client_request_id", name="uq_wf_closing_idem"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    month: Mapped[date] = mapped_column(Date, index=True)  # primeiro dia do mês
+    version: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(20))  # fechado | reaberto
+    people: Mapped[int] = mapped_column(Integer)
+    totals: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    closed_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reopened_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", name="fk_wf_month_closings_reopened_by"), nullable=True
+    )
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reopen_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    reopen_request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    client_request_id: Mapped[str] = mapped_column(String(64))

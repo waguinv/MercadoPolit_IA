@@ -703,3 +703,139 @@ class SubstitutionIn(BaseModel):
 
 
 DayPerson.model_rebuild()
+
+
+# ---------- etapa 6.5: apuração, espelho, fechamento do mês e indicadores
+Month = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+
+
+class TimesheetTotals(BaseModel):
+    planned_minutes: int = 0
+    worked_minutes: int = 0
+    extra_minutes: int = 0
+    special_minutes: int = 0
+    night_minutes: int = 0
+    night_reduced_minutes: int = 0
+    short_minutes: int = 0
+    balance_minutes: int = 0
+    days_worked: int = 0
+    faltas_injustificadas: int = 0
+    faltas_justificadas: int = 0
+    faltas_em_analise: int = 0
+    atrasos: int = 0
+    pending: int = 0
+
+
+class TimesheetDay(BaseModel):
+    day: date
+    holiday: str | None
+    planned: str
+    planned_minutes: int
+    punches: list[str]
+    status: str
+    status_text: str
+    worked_minutes: int | None
+    diff_minutes: int | None
+    extra_minutes: int
+    special_minutes: int
+    special_reason: str | None
+    night_minutes: int
+    night_reduced_minutes: int
+    short_minutes: int
+    decisions: list[str]
+    alerts: list[str]
+
+
+class TimesheetOut(BaseModel):
+    store_id: UUID
+    store_name: str
+    employee_id: UUID
+    full_name: str
+    month: str
+    closed: bool
+    tolerance_minutes: int
+    days: list[TimesheetDay]
+    totals: TimesheetTotals
+    notes: list[str]
+
+
+class MonthPerson(BaseModel):
+    employee_id: UUID
+    full_name: str
+    totals: TimesheetTotals
+
+
+class ClosingOut(BaseModel):
+    id: UUID
+    month: str
+    version: int
+    state: str
+    people: int
+    content_hash: str
+    closed_at: datetime
+    reopened_at: datetime | None
+    reopen_reason: str | None
+
+
+class MonthOut(BaseModel):
+    store_id: UUID
+    store_name: str
+    month: str
+    ended: bool
+    can_close: bool
+    blockers: list[str]
+    warnings: list[str]
+    people: list[MonthPerson]
+    totals: TimesheetTotals
+    closing: ClosingOut | None
+    history: list[ClosingOut]
+
+
+class ClosingIn(BaseModel):
+    month: Month
+    client_request_id: RequestId
+
+
+class ReopenIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=300)
+    client_request_id: RequestId
+
+    @field_validator("reason")
+    @classmethod
+    def _motivo(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 5:
+            raise ValueError("Informe o motivo da reabertura.")
+        return v
+
+
+class Indicator(BaseModel):
+    value: float | None
+    numerator: int
+    denominator: int
+    formula: str
+
+
+class SectorIndicators(BaseModel):
+    sector_id: UUID
+    sector_name: str
+    coverage_planned: Indicator
+    coverage_actual: Indicator
+    uncovered_minutes: int
+
+
+class IndicatorsOut(BaseModel):
+    store_id: UUID
+    store_name: str
+    start: date
+    end: date
+    closed_days: int
+    coverage_planned: Indicator
+    coverage_actual: Indicator
+    punctuality: Indicator
+    uncovered_minutes: int
+    pending: int
+    substitutions: int
+    totals: TimesheetTotals
+    sectors: list[SectorIndicators]
+    notes: list[str]

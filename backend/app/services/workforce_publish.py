@@ -22,6 +22,7 @@ from app.models.user import User
 from app.models.workforce import WfEmployee, WfSchedule, WfScheduleRevision, WfSector
 from app.schemas import workforce as sc
 from app.services import workforce as base
+from app.services import workforce_attendance as att
 from app.services import workforce_check as wc
 from app.services import workforce_schedule as ws
 from app.services.locations import NotFoundError
@@ -35,6 +36,31 @@ def _label(c: wc.Cell | None) -> str:
     if c.kind == "folga":
         return "folga"
     return f"{c.shift_code} {wc.hm(c.start or 0)}–{wc.hm((c.start or 0) + c.span)}"
+
+
+def _protege_meses_fechados(
+    db: Session, s: WfSchedule, anterior: WfScheduleRevision | None, celulas: list[wc.Cell]
+) -> None:
+    """Mês do ponto fechado não muda: a nova revisão precisa repetir, nesses dias, a escala que valia."""
+    meses = {d.replace(day=1) for d in wc.periodo(s.starts_on, s.ends_on)}
+    fechados = {m for m in meses if att.mes_fechado(db, s.store_id, m) is not None}
+    if not fechados:
+        return
+
+    def do_mes(lista: list[dict], m: date) -> list[dict]:
+        return sorted(
+            (c for c in lista if date.fromisoformat(c["day"]).replace(day=1) == m),
+            key=lambda c: (c["day"], c["employee_id"]),
+        )
+
+    antigas = anterior.cells if anterior is not None else []
+    novas = [ws.cell_json(c) for c in celulas]
+    for m in sorted(fechados):
+        if do_mes(antigas, m) != do_mes(novas, m):
+            raise ConflictError(
+                f"O ponto de {m:%m/%Y} está fechado: a escala desses dias não pode mudar. "
+                "Reabra o fechamento do mês (com motivo) ou mude só os dias de meses abertos."
+            )
 
 
 def publish(db: Session, actor: User, schedule_id: UUID, data: sc.PublishIn) -> WfScheduleRevision:
@@ -79,6 +105,7 @@ def publish(db: Session, actor: User, schedule_id: UUID, data: sc.PublishIn) -> 
         raise ws._violation("Informe o motivo da correção: ele fica guardado com a nova revisão.")
     numero = anterior.number + 1 if anterior else 1
     celulas = [ws._cell_of(a) for a in sorted(ctx.assignments, key=lambda a: (a.day, str(a.employee_id)))]
+    _protege_meses_fechados(db, s, anterior, celulas)
     descoberto = sum(g.minutes for g in report.gaps)
     ws._lock(db, s, data.version, status="publicada", undo_cells=None)
     rev = WfScheduleRevision(
