@@ -24,6 +24,7 @@ USERS = [
     ("operador@exemplo.com.br", "Olga Operadora", "OPERATOR"),
     ("operador2@exemplo.com.br", "Otto Operador", "OPERATOR"),
     ("auditor@exemplo.com.br", "Alex Auditor", "AUDITOR"),
+    ("contabilidade@exemplo.com.br", "Carla Contabilidade", "ACCOUNTANT"),
 ]
 REAL = "--erp-real" in sys.argv[1:]
 

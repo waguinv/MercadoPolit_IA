@@ -130,6 +130,13 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## O que existe na Etapa 7.1 (Contabilidade: base)
+- Painel da contabilidade, competência do mês com uma entrega de Folha por loja, e a entrega com o caminho em preparação → em conferência
+  → pronta → baixada → confirmada.
+- Planilha de conferência do ponto como arquivo da entrega, em versões que nunca são sobrescritas, com assinatura e registro de quem baixou.
+- Pendências (conversa entre empresa e contabilidade), códigos do Domínio, prazo da folha e o perfil Contabilidade, que só vê este módulo.
+- O arquivo no layout do Domínio vem na etapa 7.2, com o layout oficial enviado pela contabilidade.
+
 ## Suporte: códigos de tela
 - Cada tela tem um código fixo no padrão de suporte SysOrdem (`MPI-INV-02`), definido em `frontend/src/lib/telas.ts`.
   Rota nova sem código faz o teste `telas.test.ts` falhar; códigos nunca mudam nem são reaproveitados.

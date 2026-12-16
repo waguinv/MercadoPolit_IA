@@ -7,6 +7,7 @@ import { canManage, useAuth, useUser } from "../../lib/auth";
 import { canApprove, type ConsumptionConfig } from "../../lib/consumption";
 import { canApproveLoss } from "../../lib/losses";
 import { canApproveReturn } from "../../lib/returns";
+import { podeVerContabilidade } from "../../lib/contabilidade";
 import { podeVerEscalas } from "../../lib/escalas";
 import type { User } from "../../lib/types";
 
@@ -22,6 +23,8 @@ const ATALHOS: { to: string; icon: IconName; titulo: string; texto: string; cor:
 const ATALHO_PONTO = { to: "/ponto", icon: "ok" as IconName, titulo: "Marcar ponto", texto: "Entrada, intervalo e saída", cor: "escalas" };
 
 const ATALHO_MINHA_ESCALA = { to: "/minha-escala", icon: "escalas" as IconName, titulo: "Minha escala", texto: "Meus turnos e folgas publicados", cor: "escalas" };
+
+const ATALHO_CONTABILIDADE = { to: "/contabilidade", icon: "contabilidade" as IconName, titulo: "Contabilidade", texto: "Entregas ao escritório contábil", cor: "contabilidade" };
 
 const ATALHO_ESCALAS = { to: "/escalas/periodos", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Grade, turnos e regras da CLT", cor: "escalas" };
 
@@ -143,7 +146,7 @@ export function HomePage() {
       )}
 
       <nav className="atalhos" aria-label="O que fazer">
-        {[...ATALHOS, ...(ligado ? [ATALHO_PONTO, ATALHO_MINHA_ESCALA] : []), ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : [])].map((a) => (
+        {[...ATALHOS, ...(ligado ? [ATALHO_PONTO, ATALHO_MINHA_ESCALA] : []), ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : []), ...(podeVerContabilidade(user) ? [ATALHO_CONTABILIDADE] : [])].map((a) => (
           <Link key={a.to} to={a.to} className={`atalho atalho--${a.cor}`}>
             <span className="atalho__icone"><Icon name={a.icon} size={30} /></span>
             <span className="atalho__titulo">{a.titulo}</span>

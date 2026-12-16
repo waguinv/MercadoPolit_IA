@@ -583,8 +583,66 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
 6.5 apuração, espelho, fechamento e indicadores (**concluída**, ver "Etapa 6.5") →
    **6.4b n8n, assistente de IA e perfis de acesso** (aguardam o dono: conta e limite da API de IA, canal de aviso, n8n na mesma VPS).
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
-6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base → 7.2 folha no layout do Domínio → 7.3 painel.
-   Especificação: `docs/MODULO_CONTABILIDADE.md`. A 7.2 depende da 6.5 e dos materiais do Domínio pedidos à contabilidade.
+6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
+   7.2 folha no layout do Domínio (**aguarda a contabilidade**: layout oficial, arquivo de exemplo, códigos e rubricas) → 7.3 painel completo.
+   Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Etapa 7.1 — Contabilidade: base (competências, entregas, arquivos, pendências, códigos e perfil): CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
+
+### Entregue
+- Tabelas novas (migração 0018, só cria tabelas): competências (`ac_periods`), entregas por área e loja (`ac_deliveries`), linha do tempo
+  da entrega (`ac_delivery_events`), arquivos versionados (`ac_files`), downloads (`ac_downloads`), pendências e mensagens
+  (`ac_issues`, `ac_issue_messages`), códigos do Domínio (`ac_mappings`) e prazo por área (`ac_area_settings`).
+  Serviço `backend/app/services/accounting.py`; rotas em `/api/v1/accounting/...`.
+- **Perfil Contabilidade** (`accountant`, valor novo na coluna de papel, sem mudar o banco): vê só o módulo (painel, competências,
+  entregas, arquivos e pendências); todas as outras rotas da API respondem 403 e o app leva qualquer endereço para o painel. Com uma loja
+  escolhida no login, vê só as entregas dessa loja. O admin cria o login em Configuração › Usuários.
+- **Competência** (`CTB-02`, `/contabilidade/competencias/:mes`): admin ou gerente abre o mês (só mês já começado); cria uma entrega de
+  Folha por loja ativa; abrir de novo inclui lojas novas sem duplicar. O admin fecha só com todas as entregas confirmadas e sem pendência
+  aberta; fechada, nada muda; reabrir pede motivo.
+- **Entrega** (`CTB-03`, `/contabilidade/entregas/:id`): em preparação → em conferência → pronta → baixada → confirmada.
+  - Arquivo desta etapa: a planilha de conferência do ponto (CSV), gerada a partir do fechamento do mês (6.5). Nunca sobrescrito: gerar de
+    novo cria outra versão com assinatura SHA-256 (conteúdo igual não cria versão), com origem ("Fechamento do ponto de 11/2026,
+    versão 1"), quem gerou e quem baixou.
+  - "Pronta" (admin ou gerente) exige o ponto do mês fechado, a planilha gerada desse fechamento e nenhuma pendência aberta; o ponto
+    fechado de novo pede nova versão. Pronta, o arquivo fica congelado.
+  - A contabilidade baixa (a entrega passa a "baixada"), confirma ou abre pendência; pendência numa entrega pronta ou baixada a devolve para
+    conferência. Só o admin reabre uma entrega (com motivo; aviso de excluir os lançamentos no Domínio antes de importar de novo).
+- **Painel** (`CTB-01`, `/contabilidade`): competência com situação, cartões por área (Folha ativa; Fiscal e Contábil "Em breve", sem
+  botão), prazo em palavras, pendências abertas, o que falta resolver com o caminho até onde se resolve (ex.: "Ir para Fechamento do
+  ponto"), últimos arquivos e competências. Celular: cartões empilhados; computador: três cartões lado a lado e duas colunas.
+- **Códigos e acesso** (`CTB-04`, `/contabilidade/codigos`, só admin): código da empresa por loja, de cada empregado e das 8 rubricas
+  (hora extra 50% e 100%, noturno, faltas em dias e em horas, atrasos, DSR, abonos) com a unidade; prazo da folha (dia 1 a 28, do mês ou
+  do seguinte, aplicado às entregas abertas); lista dos logins da contabilidade. Falta de código aparece como aviso na entrega.
+- Atalho "Contabilidade" no Início para admin, gerente e auditor. Auditoria de cada mudança, sem dados pessoais. Só quantidades.
+- Corrigido junto: ao baixar pelo navegador, a planilha mantém a marca UTF-8 (sem ela o Excel mostra os acentos errados).
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 368 passaram, 16 ignorados (PostgreSQL, no CI); 5 testes novos em `tests/test_accounting.py` (competência e entregas por loja,
+  idempotência, mês futuro, isolamento entre organizações; ciclo completo com versões, downloads, pendência, reabertura e nova versão;
+  fechamento e trava da competência; perfil Contabilidade fora das outras telas e limitado à loja liberada; auditor só lê; códigos, prazos
+  e painel).
+- Migração 0018: upgrade, `alembic check` sem diferenças, downgrade para 0017 e upgrade de novo.
+- Quebra proposital (19), cada uma derrubou pelo menos um teste e foi restaurada: organização e loja da entrega, lista por loja, bloqueio do
+  perfil nas outras rotas, ponto fechado para "pronta" e para gerar, planilha desatualizada, pendência bloqueando "pronta" e a confirmação
+  (esta passava na primeira rodada, porque a API já devolve a entrega: teste reforçado com a pendência gravada direto no banco), competência
+  fechada, fechar só com tudo confirmado, contabilidade não marca "pronta", só admin reabre, arquivo congelado, nova versão só se mudou,
+  motivo obrigatório, download marca "baixada", pendência devolve para conferência, código de outra organização.
+- Frontend: `npm test` (80) e `npm run build`. Navegador local (dados fictícios), celular e computador, sem erro no console: prazo e
+  códigos salvos, login de Contabilidade criado na Configuração, competência aberta, ponto de 11/2026 fechado pelo caminho indicado,
+  planilha gerada (versão 1), entrega marcada como pronta; como Contabilidade: painel, endereço de outra tela levado ao painel, download
+  (com a marca UTF-8, entrega "baixada" e "Baixada por…") e pendência que devolveu a entrega para conferência. Ajustes depois de ver no
+  navegador: prazo aparece antes de abrir a competência, "Gerar" só aparece com o ponto fechado, prazo novo sugere o mês seguinte.
+
+### NÃO verificado
+- PostgreSQL (roda no CI) e produção; abrir a planilha baixada no Excel; confirmar e reabrir a entrega e fechar a competência pelo navegador
+  (cobertos pelos testes da API).
+
+### Decisões e limites
+- Competência é da organização; entrega é por área e loja. O código do empregado no Domínio fica no de-para (o "código na folha" da equipe
+  aparece só como sugestão).
+- O arquivo no layout do Domínio é a etapa 7.2 e depende dos materiais da contabilidade (seção 6 de `docs/MODULO_CONTABILIDADE.md`).
+  Indicadores e tendência da folha no painel são a 7.3.
 
 ## Etapa 6.5 — Ponto: apuração, espelho, fechamento do mês e indicadores: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
 
@@ -846,9 +904,9 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
   se a CCT de Marabá alcança a loja.
 - É controle interno: não substitui o registro de ponto oficial (Portaria MTP 671/2021).
 
-## Módulo Contabilidade: PLANEJADO (2026-12-15), nada implementado
+## Módulo Contabilidade: base pronta (7.1, 2026-12-16); 7.2 e 7.3 pendentes
 - Central de entregas ao escritório contábil, no celular e no computador, com painel. Começa pela folha no layout do Domínio e nasce preparada
-  para fiscal e contábil (competências, entregas, versões de arquivo, pendências, de-para, perfil Contabilidade).
+  para fiscal e contábil (competências, entregas, versões de arquivo, pendências, de-para, perfil Contabilidade). Ver "Etapa 7.1".
 - O layout do Domínio não será inventado: depende do layout oficial e de um arquivo de exemplo da contabilidade (lista na seção 6 da especificação).
 
 ## Padrão visual único, com Configuração e Minha conta refeitas (2026-12-07)

@@ -95,4 +95,5 @@ export const ROLE: Record<string, string> = {
   manager: "Gerente",
   operator: "Operador",
   auditor: "Auditor",
+  accountant: "Contabilidade",
 };

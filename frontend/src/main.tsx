@@ -34,6 +34,11 @@ import { IndicadoresPage } from "./features/ponto/IndicadoresPage";
 import { MarcarPontoPage } from "./features/ponto/MarcarPontoPage";
 import { OcorrenciasPage } from "./features/ponto/OcorrenciasPage";
 import { RegrasPage } from "./features/escalas/RegrasPage";
+import { CodigosPage } from "./features/contabilidade/CodigosPage";
+import { CompetenciaPage } from "./features/contabilidade/CompetenciaPage";
+import { EntregaPage } from "./features/contabilidade/EntregaPage";
+import { PainelPage } from "./features/contabilidade/PainelPage";
+import { ehContador, podeVerContabilidade } from "./lib/contabilidade";
 import { podeVerEscalas } from "./lib/escalas";
 import { AuthProvider, isAdmin, useAuth } from "./lib/auth";
 import "./tokens.css";
@@ -44,6 +49,18 @@ function App() {
   if (loading) return <Loading />;
   // Sem redirecionar a URL: ao expirar o login, a pessoa volta para a mesma tela depois de entrar.
   if (!user) return <LoginPage />;
+  // O escritório contábil só usa o módulo Contabilidade (o servidor também recusa as outras telas).
+  if (ehContador(user)) {
+    return (
+      <Routes>
+        <Route path="/contabilidade" element={<PainelPage />} />
+        <Route path="/contabilidade/competencias/:mes" element={<CompetenciaPage />} />
+        <Route path="/contabilidade/entregas/:entregaId" element={<EntregaPage />} />
+        <Route path="/conta" element={<AccountPage />} />
+        <Route path="*" element={<Navigate to="/contabilidade" replace />} />
+      </Routes>
+    );
+  }
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
@@ -75,6 +92,10 @@ function App() {
       {podeVerEscalas(user) && <Route path="/escalas/equipe" element={<EquipePage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe/:employeeId" element={<PessoaPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/regras" element={<RegrasPage />} />}
+      {podeVerContabilidade(user) && <Route path="/contabilidade" element={<PainelPage />} />}
+      {podeVerContabilidade(user) && <Route path="/contabilidade/competencias/:mes" element={<CompetenciaPage />} />}
+      {podeVerContabilidade(user) && <Route path="/contabilidade/entregas/:entregaId" element={<EntregaPage />} />}
+      {isAdmin(user) && <Route path="/contabilidade/codigos" element={<CodigosPage />} />}
       {isAdmin(user) && <Route path="/configuracao" element={<SettingsPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

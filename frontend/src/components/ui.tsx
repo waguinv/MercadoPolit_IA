@@ -50,6 +50,7 @@ const ICONS = {
   usuarios: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 010 7.5M18 15c2.5.5 4 2.5 4 6",
   escalas: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2",
   cadeado: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2",
+  contabilidade: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8M9 9h2",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -133,7 +134,7 @@ function BottomNav() {
   const emConta = pathname === "/conta";
   const emConfig = pathname === "/configuracao";
   const tabs: { to: string; icon: IconName; label: string; active: boolean }[] = [
-    { to: "/", icon: "inicio", label: "Início", active: !emConta && !emConfig },
+    { to: "/", icon: "inicio", label: user?.role === "accountant" ? "Painel" : "Início", active: !emConta && !emConfig },
     ...(user?.role === "admin" ? [{ to: "/configuracao", icon: "configuracao" as const, label: "Configuração", active: emConfig }] : []),
     { to: "/conta", icon: "conta", label: "Minha conta", active: emConta },
   ];

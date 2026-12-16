@@ -286,6 +286,8 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; font-
 a.chip[aria-current="page"] { background: var(--so-institucional); border-color: var(--so-institucional); color: var(--so-branco); }
 .atalho--escalas { --cor: var(--chart-5); }
 .tom--escalas { --cor: var(--chart-5); }
+.tom--contabilidade { --cor: var(--so-institucional); }
+.atalho--contabilidade { --cor: var(--so-institucional); }
 
 .vazio {
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); text-align: center;
@@ -432,6 +434,28 @@ a.botao.pequeno { min-height: 40px; padding: 0 var(--sp-3); font-size: var(--fs-
 .minha-escala li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda); }
 .minha-escala li.hoje { font-weight: var(--fw-bold); }
 .minha-escala li.passado { color: var(--texto-2); }
+
+/* ---------- etapa 7.1: Contabilidade (cartões empilhados no celular; colunas no computador) */
+.painel-ctb { display: flex; flex-direction: column; gap: var(--sp-3); }
+.cartoes-area, .colunas-ctb, .lista-entregas { display: grid; gap: var(--sp-3); grid-template-columns: 1fr; }
+.cartao-area { border-top: 4px solid var(--so-verde); }
+.cartao-area--breve { border-top-color: var(--borda); background: var(--bg); }
+.contagem-estados li { padding: 2px 0; font-size: var(--fs-sm); }
+.contagem-estados strong { font-variant-numeric: tabular-nums; color: var(--so-institucional); }
+a.entrega-cartao { text-decoration: none; color: inherit; }
+.aviso-texto { color: var(--alerta); font-weight: var(--fw-bold); }
+.passos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-xs); }
+.passos li { padding: 2px var(--sp-2); border-radius: var(--r-chip); background: var(--bg); color: var(--texto-2); }
+.passos li.feito { background: color-mix(in srgb, var(--so-verde) 18%, var(--card)); color: var(--so-institucional); }
+.passos li.atual { background: var(--so-verde); color: var(--so-profundo); font-weight: var(--fw-bold); }
+.arquivo { padding: var(--sp-3); border-radius: var(--r-btn); background: var(--bg); }
+.conversa { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-btn); border: 1px solid var(--borda); }
+.conversa--resolvida { background: var(--bg); }
+.mensagem { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda); }
+@media (min-width: 720px) {
+  .cartoes-area { grid-template-columns: repeat(3, 1fr); }
+  .colunas-ctb, .lista-entregas { grid-template-columns: repeat(2, 1fr); }
+}
 
 @media print {
   @page { size: A4 landscape; margin: 8mm; }

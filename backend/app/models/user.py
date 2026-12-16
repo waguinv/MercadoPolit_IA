@@ -12,6 +12,8 @@ class Role(enum.StrEnum):
     MANAGER = "manager"
     OPERATOR = "operator"
     AUDITOR = "auditor"
+    # Escritório contábil: só o módulo Contabilidade (painel, entregas, arquivos e pendências).
+    ACCOUNTANT = "accountant"
 
 
 class User(IdMixin, TimestampMixin, Base):

@@ -1,3 +1,14 @@
+from app.models.accounting import (
+    AcAreaSetting,
+    AcDelivery,
+    AcDeliveryEvent,
+    AcDownload,
+    AcFile,
+    AcIssue,
+    AcIssueMessage,
+    AcMapping,
+    AcPeriod,
+)
 from app.models.audit import AuditEvent
 from app.models.catalog import ProductReference, StockLocation, UnitReference
 from app.models.consumption import (
@@ -45,6 +56,15 @@ from app.models.workforce import (
 )
 
 __all__ = [
+    "AcAreaSetting",
+    "AcDelivery",
+    "AcDeliveryEvent",
+    "AcDownload",
+    "AcFile",
+    "AcIssue",
+    "AcIssueMessage",
+    "AcMapping",
+    "AcPeriod",
     "SupplierReturn", "SupplierReturnReplacement",
     "AuditEvent", "ConsumptionDepartment", "ConsumptionPurpose", "ConsumptionStatus",
     "ErpConnection", "InternalConsumption", "InventoryAssignment", "InventoryCount",

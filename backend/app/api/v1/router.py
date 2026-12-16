@@ -1,6 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.api.deps import block_accountant
 from app.api.v1 import (
+    accounting,
     auth,
     catalog,
     consumptions,
@@ -16,15 +18,18 @@ from app.api.v1 import (
 )
 
 api_router = APIRouter(prefix="/api/v1")
+# O perfil Contabilidade só enxerga o próprio módulo (e o login).
+_SEM_CONTADOR = [Depends(block_accountant)]
 api_router.include_router(auth.router)
-api_router.include_router(stores.router)
-api_router.include_router(users.router)
-api_router.include_router(locations.router)
-api_router.include_router(catalog.router)
-api_router.include_router(erp.router)
-api_router.include_router(inventory.router)
-api_router.include_router(receivings.router)
-api_router.include_router(consumptions.router)
-api_router.include_router(losses.router)
-api_router.include_router(supplier_returns.router)
-api_router.include_router(workforce.router)
+api_router.include_router(stores.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(users.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(locations.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(catalog.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(erp.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(inventory.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(receivings.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(consumptions.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(losses.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(supplier_returns.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(workforce.router, dependencies=_SEM_CONTADOR)
+api_router.include_router(accounting.router)

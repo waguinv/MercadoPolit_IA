@@ -366,7 +366,7 @@ function LocationRow({ location, erpLocations, onChanged }: {
 }
 
 // ---------------- Usuários ----------------
-const ROLES: Role[] = ["operator", "manager", "auditor", "admin"];
+const ROLES: Role[] = ["operator", "manager", "auditor", "admin", "accountant"];
 
 function UsersSection() {
   const state = useLoad(async () => ({

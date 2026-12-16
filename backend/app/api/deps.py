@@ -1,4 +1,5 @@
 """Dependências: usuário autenticado e tenant derivados no servidor, nunca do cliente."""
+
 from collections.abc import Callable
 from typing import Annotated
 
@@ -44,3 +45,10 @@ def require_roles(*roles: Role) -> Callable[[User], User]:
         return user
 
     return checker
+
+
+def block_accountant(user: CurrentUser) -> User:
+    """O escritório contábil só usa o módulo Contabilidade: telas operacionais respondem 403."""
+    if user.role == Role.ACCOUNTANT:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Permissão insuficiente.")
+    return user
