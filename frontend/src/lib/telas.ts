@@ -55,6 +55,7 @@ export const TELAS: readonly Tela[] = [
   T("CTB-04", "/contabilidade/codigos", "Códigos e acesso da contabilidade", "Contabilidade"),
   T("CTA-01", "/conta", "Minha conta", "Conta"),
   T("CFG-01", "/configuracao", "Configuração", "Configurações"),
+  T("CFG-02", "/configuracao/automacao", "Automação e IA", "Configurações"),
 ];
 
 export const TELA_ENTRAR = TELAS[0]!;

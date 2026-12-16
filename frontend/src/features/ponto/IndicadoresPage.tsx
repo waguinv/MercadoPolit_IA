@@ -1,7 +1,9 @@
 import { useSearchParams } from "react-router-dom";
 
+import { AssistenteIA } from "../../components/AssistenteIA";
 import { Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
+import type { RespostaIA } from "../../lib/assistente";
 import { dataBR } from "../../lib/escalas";
 import { hojeISO, horas, somaDias, valorIndicador, type Indicador, type Indicadores } from "../../lib/ponto";
 
@@ -58,6 +60,9 @@ function Conteudo({ lojaId, inicio, fim }: { lojaId: string; inicio: string; fim
             <p className="muted small">
               {dataBR(d.start)} a {dataBR(d.end)} · {d.closed_days} dia(s) encerrado(s) com escala publicada
             </p>
+            <AssistenteIA titulo="Resumo com IA" botao="Resumir o período"
+              explicacao="A IA lê só os números abaixo (sem nomes) e aponta o que mais pede atenção. Não sugere punição nem desconto."
+              pedir={() => api<RespostaIA>(`/assistant/stores/${lojaId}/weekly-summary?start=${inicio}&end=${fim}`, { method: "POST" })} />
             <section className="card grade-resumo" aria-label="Indicadores principais">
               <Cartao titulo="cobertura planejada" i={d.coverage_planned} unidade="min" />
               <Cartao titulo="cobertura realizada" i={d.coverage_actual} unidade="min" />

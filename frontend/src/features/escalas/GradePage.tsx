@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { AssistenteIA } from "../../components/AssistenteIA";
 import { ErrorBox, FilterChips, Loading, Secao, Shell } from "../../components/ui";
 import { api, ApiError, errorMessage } from "../../lib/api";
+import type { RespostaIA } from "../../lib/assistente";
 import { useUser } from "../../lib/auth";
 import {
   chave, dataBR, DIA_CURTO, DIA_LONGO, diaMes, duracao, escalaEditavel, ESTADO_ESCALA, hhmm, hhmmFim,
@@ -487,6 +489,11 @@ function Relatorio({ grade }: { grade: Grade }) {
         ]} />
         {lista.length === 0 ? <p className="muted small">Nada aqui.</p> : <ListaConflitos lista={lista} grade={grade} comNome />}
       </Secao>
+      {(r.issues.length > 0 || r.gaps.length > 0) && (
+        <AssistenteIA titulo="Explicar com IA" botao="Explicar os conflitos"
+          explicacao="A IA lê o relatório do validador e explica cada problema com uma sugestão de ajuste. Ela não muda a grade: faça o ajuste e confira de novo antes de publicar."
+          pedir={() => api<RespostaIA>(`/assistant/schedules/${grade.schedule.id}/explain`, { method: "POST" })} />
+      )}
       <Secao marca="usuarios" titulo="Cobertura por faixa" resumo={r.gaps.length === 0 ? (r.coverage.length ? "Mínimo atendido em todas as faixas" : "Sem cobertura mínima cadastrada") : `${r.gaps.length} faixa(s) abaixo do mínimo`}>
         {r.coverage.map((c) => (
           <div key={c.sector_id} className="line">

@@ -467,3 +467,10 @@ a.entrega-cartao { text-decoration: none; color: inherit; }
 
 /* ---------- etapa 6.4: linhas de lista com ação ao lado */
 .item--linha { flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* ---------- etapa 6.4b: assistente de IA e automação ---------- */
+.resposta-ia { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
+.resposta-ia__texto { white-space: pre-wrap; line-height: 1.5; padding: var(--sp-3); background: var(--bg); border: 1px solid var(--borda); border-radius: var(--r-card); }
+.chave-servico { display: block; word-break: break-all; margin: var(--sp-2) 0; padding: var(--sp-2); background: var(--card); border: 1px solid var(--borda); border-radius: var(--r-card); color: var(--texto); }
+.linha-automacao { align-items: flex-start; gap: var(--sp-3); }
+.linha-automacao code { word-break: break-all; }

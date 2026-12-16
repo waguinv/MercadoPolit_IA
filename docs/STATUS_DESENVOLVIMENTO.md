@@ -581,11 +581,66 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    "Etapa 6.1") → 6.2 validador e grade (**concluída**, ver "Etapa 6.2") → 6.3 motor OR-Tools e publicação (**concluída**, ver
    "Etapa 6.3") → 6.4 assiduidade e ponto (**concluída a parte que não depende de decisão do dono**, ver "Etapa 6.4") →
 6.5 apuração, espelho, fechamento e indicadores (**concluída**, ver "Etapa 6.5") →
-   **6.4b n8n, assistente de IA e perfis de acesso** (aguardam o dono: conta e limite da API de IA, canal de aviso, n8n na mesma VPS).
+   **6.4b n8n e assistente de IA** (**software concluído**, ver "Etapa 6.4b"; falta o dono instalar a chave da IA, escolher o canal
+   de aviso e montar os fluxos no n8n) → **perfis por loja (DP, Funcionário)**, ainda pendentes.
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
-   7.2 folha no layout do Domínio (**aguarda a contabilidade**: layout oficial, arquivo de exemplo, códigos e rubricas) → 7.3 painel completo.
+   7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16; aguarda o layout oficial, arquivo de exemplo,
+   códigos e rubricas da contabilidade) → 7.3 painel completo.
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Etapa 6.4b — n8n e assistente de IA: CONCLUÍDA A PARTE DE SOFTWARE (verificada em SQLite e no navegador local, 2026-12-16)
+
+Pedido do dono em 2026-12-16 ("faça" o n8n e a IA; a 7.2 do Domínio fica por último). Perfis por loja (DP, Funcionário) continuam
+pendentes (ver "Próximo passo").
+
+### Entregue
+- Tabelas novas (migração 0019, só cria tabelas): `ai_settings`, `ai_usage`, `service_keys`, `automation_settings`, `automation_events`.
+- **Assistente de IA** (`backend/app/services/assistant.py`, SDK oficial `anthropic` 2.21.0, modelo `claude-opus-5-5`, pensamento
+  adaptativo, esforço baixo e substituto automático da própria API se o modelo recusar por política):
+  - "Explicar com IA" na grade da escala (`ESC-04`): explica os conflitos e as faixas descobertas do validador, com sugestão de
+    ajuste. Não muda a grade; o aviso diz que a sugestão precisa ser feita e conferida pelo validador. Sem conflito, não chama a IA.
+  - "Resumo com IA" nos Indicadores (`PON-06`): só com os números; período sem dados não chama a IA.
+  - **Nenhum nome sai do servidor**: as pessoas vão como "Pessoa 1", "Pessoa 2"... e os nomes voltam só na tela.
+  - Desligado por padrão. Funciona só com a chave no servidor (`ANTHROPIC_API_KEY` no `.env.producao`, gravada por
+    `infra/deploy/ativar_ia.sh` sem aparecer na tela), o assistente ligado pelo admin e o **limite de gasto do mês** acima do gasto.
+  - Cada chamada grava tokens e custo estimado (preço por modelo; modelo desconhecido usa o maior preço), nunca o texto. Auditoria
+    sem texto. Admin e gerente usam; só o admin configura.
+- **n8n** (`backend/app/services/automation.py`): chave de serviço por organização (aparece uma vez; o banco guarda só o SHA-256;
+  pode ser revogada), enviada no cabeçalho `X-Chave-Servico`, só para leitura:
+  - `GET /api/v1/automation/events?after=N`: fila de avisos em ordem (escala publicada ou corrigida; entrega da folha pronta para a
+    contabilidade), sem dados pessoais. Só entra aviso com a automação ligada.
+  - `GET /api/v1/automation/pending-entries`: quem ainda não marcou a entrada (nome, setor e turno, para o gestor).
+  - `GET /api/v1/automation/weekly-summary`: números da semana anterior por loja.
+  - Cada automação nasce desligada; desligada, o endereço responde 409. Nada é enviado pelo MercadoPilot.
+- Tela **Automação e IA** (`CFG-02`, `/configuracao/automacao`, só admin), com atalho em Configuração. Passo a passo para o servidor
+  e o n8n em `docs/IMPLANTACAO.md`, "Assistente de IA e avisos pelo n8n".
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 378 aprovados, 16 ignorados (corridas do PostgreSQL); 10 testes novos em `tests/test_assistant_automation.py` (desligado por padrão e só
+  admin configura; explicação sem nomes, com nomes de volta na tela, limite do mês, uso e auditoria sem texto, isolamento e perfis;
+  recusa da IA; escala sem conflito não chama a IA; resumo só com números; pedido montado para a API com cliente falso; chave de
+  serviço, revogação e permissões; aviso de escala publicada só com a automação ligada e só para a própria organização; entradas
+  pendentes e resumo semanal; aviso de entrega pronta). **Nenhum teste chama a API da IA.**
+- Migração 0019: upgrade, `alembic check` sem diferenças, downgrade para 0018 e upgrade de novo.
+- Quebra proposital (20), cada uma derrubou pelo menos um teste e foi restaurada: assistente desligado, limite do mês, nome saindo do
+  servidor, nomes de volta na tela, uso gravado, sem conflito não chama, recusa, preço, substituto no pedido, aviso só com automação
+  ligada, avisos por organização (passava na primeira rodada: teste reforçado com a automação ligada também na outra organização),
+  avisos só dos tipos ligados, chave revogada, chave só como resumo, entradas pendentes e resumo exigem automação ligada, configuração
+  e chave só do admin, aviso de escala publicada, aviso de entrega pronta.
+- `ativar_ia.sh` ensaiado numa pasta temporária: recusa texto que não é chave, troca a chave antiga, `--remover` apaga só essa linha.
+- Frontend: `npm test` (83) e `npm run build`. Navegador local (dados fictícios), computador e celular (375 px, sem rolagem lateral):
+  Automação e IA abre sem a chave e explica o que falta; assistente ligado com limite de US$ 10; chave do n8n criada e mostrada uma
+  vez; leitura com a chave (200), sem chave (401) e automação desligada (409); na grade, "Explicar com IA" mostra o motivo e o caminho.
+
+### NÃO verificado
+- **Chamada real à API da IA** (não há chave; nenhum teste gasta crédito): qualidade da explicação, tempo de resposta, custo real e
+  o substituto automático da API. Ao instalar a chave, testar uma explicação e conferir o custo no Console da Anthropic.
+- Fluxos no n8n (nenhum foi montado), canal de mensagem (e-mail ou WhatsApp) e se o n8n roda na mesma VPS; PostgreSQL (CI) e produção.
+
+### Decisões e limites
+- A IA não lê a convenção coletiva nem propõe regras ainda (não há convenção); sugestões são só texto, sem botão de aplicar.
+- "Gerar o rascunho do mês" e "lembrar o gestor de publicar" pelo n8n ficam para depois de o dono escolher o canal.
 
 ## Etapa 7.1 — Contabilidade: base (competências, entregas, arquivos, pendências, códigos e perfil): CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
 

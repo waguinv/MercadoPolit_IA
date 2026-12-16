@@ -11,3 +11,4 @@ httpx==0.28.1
 cryptography==50.0.2
 tzdata==2026.6
 ortools==9.15.6755
+anthropic==2.21.0

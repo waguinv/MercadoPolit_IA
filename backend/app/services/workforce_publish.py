@@ -21,6 +21,7 @@ from app.models.organization import Store
 from app.models.user import User
 from app.models.workforce import WfEmployee, WfSchedule, WfScheduleRevision, WfSector
 from app.schemas import workforce as sc
+from app.services import automation
 from app.services import workforce as base
 from app.services import workforce_attendance as att
 from app.services import workforce_check as wc
@@ -143,6 +144,22 @@ def publish(db: Session, actor: User, schedule_id: UUID, data: sc.PublishIn) -> 
         revision=numero,
         cells=len(celulas),
         alerts=rev.alerts,
+    )
+    loja = db.get(Store, s.store_id)
+    automation.emit(
+        db,
+        s.organization_id,
+        "escala_publicada",
+        s.store_id,
+        {
+            "loja": loja.name if loja else "",
+            "inicio": s.starts_on.isoformat(),
+            "fim": s.ends_on.isoformat(),
+            "revisao": numero,
+            "correcao": numero > 1,
+            "pessoas": len({c.employee_id for c in celulas}),
+            "caminho": f"/escalas/periodos/{s.id}/mural",
+        },
     )
     db.commit()
     return rev

@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     sysordem_timeout_seconds: float = 15.0
     sysordem_list_timeout_seconds: float = 60.0
     sysordem_page_size: int = 100
+    # Assistente de IA (etapa 6.4b). Sem chave, o assistente fica desligado e o resto funciona igual.
+    # A chave fica só no arquivo de segredos do servidor (.env.producao), nunca no Git nem no banco.
+    anthropic_api_key: str | None = None
+    ia_model: str = "claude-opus-5-5"
+    ia_timeout_seconds: float = 90.0
 
     @model_validator(mode="after")
     def _validate(self) -> "Settings":
@@ -50,6 +55,8 @@ class Settings(BaseSettings):
                 ) from exc
             if not self.sysordem_base_url.startswith("https://") and self.app_env != "development":
                 raise ValueError("SYSORDEM_BASE_URL deve usar https fora de desenvolvimento.")
+        if self.ia_model not in ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"):
+            raise ValueError("IA_MODEL deve ser claude-opus-5-5, claude-sonnet-5-5 ou claude-haiku-5-5.")
         if not 1 <= self.sysordem_page_size <= 500:
             raise ValueError("SYSORDEM_PAGE_SIZE deve estar entre 1 e 500.")
         return self

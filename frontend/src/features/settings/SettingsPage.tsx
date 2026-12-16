@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 
 import { Avatar, Badge, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
@@ -39,6 +40,10 @@ export function SettingsPage() {
       <StoresSection erpLocations={erpLocations.data ?? null} />
       <UsersSection />
       <ConsumptionSection />
+      <Secao marca={6} titulo="Automação e IA" resumo="Assistente de IA e avisos automáticos pelo n8n (começam desligados)">
+        <p className="muted small">Ligue o assistente que explica a escala, defina o limite de gasto e crie a chave do n8n.</p>
+        <Link to="/configuracao/automacao">Abrir Automação e IA</Link>
+      </Secao>
     </Shell>
   );
 }

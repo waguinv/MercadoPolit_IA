@@ -130,6 +130,12 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## O que existe na Etapa 6.4b (n8n e assistente de IA)
+- "Explicar com IA" na grade da escala e "Resumo com IA" nos indicadores: a IA só explica, com os nomes trocados por "Pessoa 1"...
+- Desligado por padrão: precisa da chave no servidor (`infra/deploy/ativar_ia.sh`), do admin ligar e de um limite de gasto do mês.
+- Avisos para o n8n (escala publicada, entrada pendente, resumo semanal, entrega pronta) lidos com uma chave de serviço; cada um
+  nasce desligado e nada é enviado pelo MercadoPilot. Tela: Configuração › Automação e IA.
+
 ## O que existe na Etapa 7.1 (Contabilidade: base)
 - Painel da contabilidade, competência do mês com uma entrega de Folha por loja, e a entrega com o caminho em preparação → em conferência
   → pronta → baixada → confirmada.

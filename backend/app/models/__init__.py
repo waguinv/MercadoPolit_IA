@@ -10,6 +10,7 @@ from app.models.accounting import (
     AcPeriod,
 )
 from app.models.audit import AuditEvent
+from app.models.automation import AiSetting, AiUsage, AutomationEvent, AutomationSetting, ServiceKey
 from app.models.catalog import ProductReference, StockLocation, UnitReference
 from app.models.consumption import (
     ConsumptionDepartment,
@@ -76,4 +77,5 @@ __all__ = [
     "WfMonthClosing",
     "WfOccurrence", "WfPunch", "WfRule", "WfSchedule",
     "WfScheduleRevision", "WfSector", "WfShiftTemplate", "WfSubstitution",
+    "AiSetting", "AiUsage", "AutomationEvent", "AutomationSetting", "ServiceKey",
 ]

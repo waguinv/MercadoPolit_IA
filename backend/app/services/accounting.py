@@ -38,7 +38,7 @@ from app.models.organization import DEFAULT_STORE_TIMEZONE, Store
 from app.models.user import Role, User
 from app.models.workforce import WfEmployee, WfMonthClosing
 from app.schemas import accounting as sc
-from app.services import audit
+from app.services import audit, automation
 from app.services import workforce_attendance as att
 from app.services import workforce_timesheet as ts
 from app.services.locations import ConflictError, NotFoundError
@@ -717,6 +717,19 @@ def transition(db: Session, actor: User, delivery_id: UUID, data: sc.TransitionI
     if data.to == "em_conferencia" and not data.reason:
         raise ConflictError("Informe o motivo para reabrir a entrega.")
     _ajuste_estado(db, actor, d, data.to, data.reason, data.client_request_id)
+    if data.to == "pronta":
+        automation.emit(
+            db,
+            d.organization_id,
+            "entrega_contabil_pronta",
+            d.store_id,
+            {
+                "loja": store.name if store else "",
+                "competencia": f"{p.month:%Y-%m}",
+                "area": d.area,
+                "caminho": f"/contabilidade/entregas/{d.id}",
+            },
+        )
     db.commit()
     return delivery_view(db, actor, d.id)
 

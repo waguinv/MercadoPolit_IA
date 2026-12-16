@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import block_accountant
 from app.api.v1 import (
     accounting,
+    assistant,
     auth,
     catalog,
     consumptions,
@@ -33,3 +34,7 @@ api_router.include_router(losses.router, dependencies=_SEM_CONTADOR)
 api_router.include_router(supplier_returns.router, dependencies=_SEM_CONTADOR)
 api_router.include_router(workforce.router, dependencies=_SEM_CONTADOR)
 api_router.include_router(accounting.router)
+# Assistente de IA e configuração da automação (o perfil Contabilidade fica de fora pela própria rota).
+api_router.include_router(assistant.router)
+# Leitura do n8n: chave de serviço no cabeçalho, sem login de pessoa.
+api_router.include_router(assistant.service_router)

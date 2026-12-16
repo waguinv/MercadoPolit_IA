@@ -19,6 +19,7 @@ import { LossesPage } from "./features/losses/LossesPage";
 import { ReturnPage } from "./features/returns/ReturnPage";
 import { ReturnsPage } from "./features/returns/ReturnsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { AutomacaoPage } from "./features/automacao/AutomacaoPage";
 import { EquipePage } from "./features/escalas/EquipePage";
 import { EscalasPage } from "./features/escalas/EscalasPage";
 import { GradePage } from "./features/escalas/GradePage";
@@ -97,6 +98,7 @@ function App() {
       {podeVerContabilidade(user) && <Route path="/contabilidade/entregas/:entregaId" element={<EntregaPage />} />}
       {isAdmin(user) && <Route path="/contabilidade/codigos" element={<CodigosPage />} />}
       {isAdmin(user) && <Route path="/configuracao" element={<SettingsPage />} />}
+      {isAdmin(user) && <Route path="/configuracao/automacao" element={<AutomacaoPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

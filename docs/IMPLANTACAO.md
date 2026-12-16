@@ -130,6 +130,34 @@ sudo ./compose.sh logs --tail 100 backend
 ```
 **`docker compose down -v` apaga o banco.** Não use `-v` em produção.
 
+## Assistente de IA e avisos pelo n8n (opcional)
+Tudo começa **desligado**. A IA só explica os conflitos da escala e resume a semana: não decide nem publica. Os nomes das
+pessoas não saem do servidor (a IA recebe "Pessoa 1", "Pessoa 2"...). O n8n só **lê** avisos pela API; quem manda a mensagem
+é o fluxo do n8n.
+
+**Assistente de IA**
+1. Na conta da Anthropic (Console), crie uma chave de API e, se quiser, um limite de gasto da própria conta.
+2. No **terminal do servidor** (Linux), grave a chave. Ela não aparece na tela nem no histórico:
+```bash
+sudo /opt/mercadopilot/infra/deploy/ativar_ia.sh
+sudo /opt/mercadopilot/infra/deploy/implantar.sh
+```
+3. No app, entre como administrador em **Configuração › Automação e IA**, ligue o assistente e defina o **limite de gasto do mês**
+   (em dólares). Ao chegar no limite, o assistente para até o mês seguinte. O gasto mostrado é uma estimativa; a cobrança real vem
+   da conta da Anthropic.
+4. Para desligar de vez: desligue na tela ou rode `sudo /opt/mercadopilot/infra/deploy/ativar_ia.sh --remover` e `implantar.sh`.
+
+**n8n**
+1. Em **Configuração › Automação e IA › Chave do n8n**, crie a chave. Ela aparece **uma vez**: cole direto numa credencial do n8n
+   (tipo "Header Auth", cabeçalho `X-Chave-Servico`). Não mande a chave por chat.
+2. No n8n, use um gatilho de horário e um nó HTTP (GET) para:
+   - `https://gestor.sysordemsistemas.com.br/api/v1/automation/events?after=N`: avisos novos (escala publicada, entrega pronta
+     para a contabilidade). Guarde o `next_after` da resposta e use como `after` na próxima vez.
+   - `.../api/v1/automation/pending-entries`: quem ainda não marcou a entrada (para avisar o gestor).
+   - `.../api/v1/automation/weekly-summary`: números da semana anterior por loja.
+3. Depois de montar o fluxo, ligue a automação na mesma tela. Desligada, o endereço responde 409 e nada entra na fila.
+4. Chave vazada ou n8n desativado: **Revogar** na tela.
+
 ## Colocar o Cristal em produção
 Para o servidor onde o sistema já está instalado. A plataforma só **lê** o SysOrdem; nada é escrito nele. Rode em horário de pouco uso.
 
