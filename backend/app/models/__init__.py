@@ -37,6 +37,7 @@ from app.models.refresh_token import RefreshToken
 from app.models.supplier_return import SupplierReturn, SupplierReturnReplacement
 from app.models.user import Role, User
 from app.models.workforce import (
+    WfAdjustmentRequest,
     WfAssignment,
     WfContract,
     WfDayLimit,
@@ -72,7 +73,7 @@ __all__ = [
     "InventoryErpCheck", "InventoryItem", "InventoryRecount", "InventorySession", "ItemStatus",
     "LoginThrottle", "LossReason", "Organization", "ProductReference", "Receiving", "ReceivingItem",
     "RefreshToken", "Role", "SessionStatus", "StockLocation", "StockLoss", "Store", "UnitReference", "User",
-    "WfAssignment", "WfContract", "WfDayLimit", "WfDemand",
+    "WfAdjustmentRequest", "WfAssignment", "WfContract", "WfDayLimit", "WfDemand",
     "WfEmployee", "WfEmployeeSkill", "WfHistoryDay", "WfHoliday",
     "WfMonthClosing",
     "WfOccurrence", "WfPunch", "WfRule", "WfSchedule",

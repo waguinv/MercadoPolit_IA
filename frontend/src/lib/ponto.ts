@@ -195,3 +195,37 @@ export const SITUACAO_ESPELHO: Record<DiaEspelho["status"], { label: string; tom
   folga: { label: "Folga", tom: "closed" },
   sem_escala: { label: "Sem escala", tom: "closed" },
 };
+
+/** Etapa 6.4d: pedido de ajuste feito pela própria pessoa; o gestor ou o DP decide. */
+export type SituacaoAjuste = "pendente" | "aprovado" | "recusado" | "cancelado";
+export interface Ajuste {
+  id: string;
+  employee_id: string;
+  full_name: string;
+  store_id: string;
+  day: string;
+  kind: "corrigir_marcacao" | "justificar_falta";
+  label: string;
+  punch_kind: TipoMarcacao | null;
+  minute: number | null;
+  reason: string;
+  status: SituacaoAjuste;
+  created_at: string;
+  decided_at: string | null;
+  decision_note: string | null;
+  can_decide: boolean;
+  can_cancel: boolean;
+}
+
+export const SITUACAO_AJUSTE: Record<SituacaoAjuste, { label: string; tom: string }> = {
+  pendente: { label: "Esperando decisão", tom: "in_review" },
+  aprovado: { label: "Aprovado", tom: "approved" },
+  recusado: { label: "Recusado", tom: "rejected" },
+  cancelado: { label: "Cancelado", tom: "cancelled" },
+};
+
+/** Horário pedido: "06:30"; com "dia seguinte" marcado soma 24 h (saída depois da meia-noite). */
+export function minutoPedido(texto: string, diaSeguinte: boolean): number | null {
+  const m = minutoDe(texto);
+  return m === null ? null : m + (diaSeguinte ? 1440 : 0);
+}

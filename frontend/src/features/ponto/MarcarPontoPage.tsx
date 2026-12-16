@@ -121,8 +121,11 @@ function Conteudo({ d, recarregar }: { d: MeuDia; recarregar: () => Promise<void
             ))}
           </ul>
         )}
-        <p className="muted small">Marcou errado ou esqueceu? Avise o gestor: ele registra a correção sem apagar a sua marcação.</p>
-        <Link to="/ponto/espelho">Ver meu espelho do mês</Link>
+        <p className="muted small">Marcou errado ou esqueceu? Peça o ajuste: o gestor ou o DP decide, sem apagar a sua marcação.</p>
+        <div className="row">
+          <Link to="/ponto/ajustes">Pedir ajuste</Link>
+          <Link to="/ponto/espelho">Ver meu espelho do mês</Link>
+        </div>
       </section>
     </>
   );

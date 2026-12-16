@@ -381,3 +381,34 @@ class WfMonthClosing(IdMixin, Base):
     reopen_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     reopen_request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     client_request_id: Mapped[str] = mapped_column(String(64))
+
+
+class WfAdjustmentRequest(IdMixin, Base):
+    """Pedido de ajuste feito pela própria pessoa: corrigir uma marcação ou justificar uma falta.
+
+    Não muda marcação nem escala. Aprovado, vira uma decisão em Ocorrências (correção de ponto ou falta
+    justificada), registrada por quem aprovou; recusado, fica só o histórico com o motivo."""
+
+    __tablename__ = "wf_adjustment_requests"
+    __table_args__ = (UniqueConstraint("organization_id", "client_request_id", name="uq_wf_adjustment_idem"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"), index=True)
+    requested_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    day: Mapped[date] = mapped_column(Date, index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # corrigir_marcacao | justificar_falta
+    punch_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reason: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), index=True)  # pendente | aprovado | recusado | cancelado
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", name="fk_wf_adjustment_decided_by"), nullable=True
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    occurrence_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("wf_occurrences.id", name="fk_wf_adjustment_occurrence"), nullable=True
+    )
+    client_request_id: Mapped[str] = mapped_column(String(64))

@@ -582,13 +582,66 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    "Etapa 6.3") → 6.4 assiduidade e ponto (**concluída a parte que não depende de decisão do dono**, ver "Etapa 6.4") →
 6.5 apuração, espelho, fechamento e indicadores (**concluída**, ver "Etapa 6.5") →
    **6.4b n8n e assistente de IA** (**software concluído**, ver "Etapa 6.4b"; falta o dono instalar a chave da IA, escolher o canal
-   de aviso e montar os fluxos no n8n) → **perfis DP e Funcionário** (**concluídos**, ver "Etapa 6.4c"; papéis diferentes por loja
-   para a mesma pessoa e pedidos de ajuste do Funcionário ainda pendentes).
+   de aviso e montar os fluxos no n8n) → **perfis DP e Funcionário** (**concluídos**, ver "Etapa 6.4c") → **pedidos de ajuste**
+   (**concluídos**, ver "Etapa 6.4d"; papéis diferentes por loja para a mesma pessoa ainda pendentes).
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
    7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16; aguarda o layout oficial, arquivo de exemplo,
    códigos e rubricas da contabilidade) → 7.3 painel completo.
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Etapa 6.4d — Pedidos de ajuste do ponto: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
+
+Pedido do dono em 2026-12-16 ("próximo passo"): item "funcionário (própria escala, próprio ponto, **pedidos de ajuste**)" de
+`docs/MODULO_ESCALAS_PONTO.md`.
+
+### Entregue
+- Tabela nova (migração 0020, **só cria tabela**; não apaga nem transforma dados): pedidos de ajuste (`wf_adjustment_requests`).
+  Serviço `backend/app/services/workforce_adjustments.py`.
+- A própria pessoa (qualquer perfil ligado a uma pessoa da equipe) pede, pelo celular, em **Pedidos de ajuste** (`PON-08`,
+  `/ponto/ajustes`):
+  - **corrigir marcação**: qual marcação (entrada, intervalo, volta, saída) e o horário certo, inclusive depois da meia-noite;
+  - **justificar falta**: só o motivo.
+  - Só dias que já chegaram, de até 45 dias atrás, com turno publicado ou marcação, e com o mês do ponto aberto. Motivo obrigatório
+    (pelo menos 5 letras). Reenvio do mesmo pedido não duplica; um pedido igual ainda esperando decisão é recusado.
+  - A pessoa acompanha a situação (esperando decisão, aprovado, recusado com a resposta, cancelado) e pode cancelar enquanto espera.
+  - Atalhos: "Pedir ajuste" na tela Marcar ponto, "Pedir ajuste deste dia" nos dias para decidir ou com falta do Meu espelho, e
+    "Meus pedidos de ajuste" no fim do Meu espelho.
+- O gestor, o DP ou o administrador vê os pedidos em **Ocorrências** (`PON-03`), no bloco "Pedidos das pessoas", da loja escolhida:
+  - **Aprovar** registra a decisão em Ocorrências em nome de quem aprovou (correção de ponto ou falta justificada), com o motivo da
+    pessoa, passando pelas mesmas conferências de uma decisão feita à mão. A marcação recebida **nunca muda**.
+  - **Recusar** exige uma resposta, que a pessoa vê.
+  - **Ninguém decide o próprio pedido** (um gerente ligado à equipe pede, outra pessoa decide). O auditor vê e não decide.
+  - Mês fechado: não aceita pedido novo nem decisão; reabrir o mês continua sendo do administrador ou do DP, com motivo.
+- Isolamento: pedidos de outra organização ou de outra loja (para quem é restrito a uma loja) respondem 404; a lista só traz as lojas
+  que a pessoa acessa.
+- Auditoria registra pedido, cancelamento e decisão **sem o texto do motivo** (pode ter dado de saúde).
+- Campos de texto longo (motivo, justificativa) passaram a usar a mesma fonte e borda dos outros campos em todo o app.
+
+### Verificado por execução (Windows, Python 3.13, SQLite)
+- `ruff check .` limpo; `pytest -q`: 387 passaram, 16 ignorados (PostgreSQL, no CI); 5 testes novos em `tests/test_ajustes.py` (aprovação vira decisão sem mudar a
+  marcação e liga o pedido à decisão, idempotência e pedido repetido, falta justificada recusada e aprovada, regras de dia futuro,
+  folga, prazo, horário, motivo e mês fechado, ninguém decide o próprio pedido, cancelamento, isolamento por loja e organização,
+  perfis Funcionário, operador e auditor, auditoria sem o motivo).
+- Migração 0020: `alembic upgrade head`, `alembic check` sem diferenças, downgrade para 0019 e upgrade de novo.
+- Quebra proposital, cada uma derrubou pelo menos um teste e foi restaurada (22): decidir o próprio pedido, aprovar sem ligar à decisão,
+  aprovar sem passar pela decisão, recusa sem resposta, dia futuro, dia sem turno, prazo de 45 dias, mês fechado no pedido e na decisão,
+  pedido repetido, idempotência, decidir de outra loja e de outra organização, lista de outra loja e de outra organização, cancelar
+  pedido de outro, cancelar decidido, decidir de novo, auditor decidindo, motivo na auditoria, lista para qualquer perfil, auditor
+  no endereço de decisão. Três passavam na primeira rodada (ligação com a decisão e recusa de outra loja ou organização): testes reforçados.
+- Frontend: `npm test` (88 testes), `npx tsc --noEmit` e `npm run build` sem erro.
+- Navegador local (dados fictícios): Funcionário no celular (375 px, sem rolagem lateral) pediu a correção da entrada, viu "Esperando
+  decisão" e os atalhos no Meu espelho e no Marcar ponto; DP no computador viu o pedido em Ocorrências, aprovou, e a pendência
+  "sem marcação de entrada" deu lugar à decisão registrada. Sem erros no console nessas telas.
+
+### NÃO verificado
+- PostgreSQL (roda no CI), celular real e uso real em produção.
+
+### Decisões e limites
+- Aprovar não permite editar o horário pedido: se estiver errado, recuse com a resposta e a pessoa pede de novo, ou o gestor registra a
+  decisão à mão em Ocorrências.
+- Sem aviso automático ao gestor (n8n) quando chega pedido: o bloco aparece em Ocorrências; um aviso pode entrar junto com os fluxos do
+  n8n, quando o dono escolher o canal.
 
 ## Etapa 6.4c — Perfis DP e Funcionário: CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
 
@@ -638,8 +691,7 @@ Pedido do dono em 2026-12-16 ("sim, comece os perfis DP e Funcionário").
 - **Perfil por loja com papéis diferentes** (a mesma pessoa gestora numa loja e funcionária em outra, item 4 de
   `docs/MODULO_ESCALAS_PONTO.md`) **não foi feito**: continua um papel por login, com loja opcional. Fica para quando houver mais de
   uma loja com equipes diferentes.
-- "Pedidos de ajuste" do Funcionário (pedir correção de uma marcação) ainda não existem: a correção continua pelo gestor ou DP em
-  Ocorrências.
+- "Pedidos de ajuste" do Funcionário: feitos depois, na etapa 6.4d.
 
 ## Etapa 6.4b — n8n e assistente de IA: CONCLUÍDA A PARTE DE SOFTWARE (verificada em SQLite e no navegador local, 2026-12-16)
 

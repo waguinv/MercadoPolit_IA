@@ -47,6 +47,7 @@ export const TELAS: readonly Tela[] = [
   T("PON-05", "/escalas/fechamento", "Fechamento do mês", "Ponto"),
   T("PON-06", "/escalas/indicadores", "Indicadores do ponto", "Ponto"),
   T("PON-07", "/ponto/espelho", "Meu espelho", "Ponto"),
+  T("PON-08", "/ponto/ajustes", "Pedidos de ajuste", "Ponto"),
   T("FUN-01", "/escalas/equipe", "Equipe", "Escalas"),
   T("FUN-02", "/escalas/equipe/:employeeId", "Pessoa da equipe", "Escalas"),
   T("CTB-01", "/contabilidade", "Painel da contabilidade", "Contabilidade"),

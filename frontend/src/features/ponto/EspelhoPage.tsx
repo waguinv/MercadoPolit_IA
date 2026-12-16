@@ -54,9 +54,9 @@ function Escolha({ lojaId, pessoa, mes, mudar }: {
   );
 }
 
-function Carrega({ caminho }: { caminho: string }) {
+function Carrega({ caminho, meu }: { caminho: string; meu?: boolean }) {
   const dados = useLoad(() => api<Espelho>(caminho), [caminho]);
-  return <Loaded state={dados}>{(e) => <VerEspelho e={e} />}</Loaded>;
+  return <Loaded state={dados}>{(e) => <VerEspelho e={e} meu={meu} />}</Loaded>;
 }
 
 /** PON-07: o próprio espelho, no celular. */
@@ -69,7 +69,8 @@ export function MeuEspelhoPage() {
         <label className="grow">Mês<input type="month" value={mes} onChange={(e) => e.target.value && setBusca({ mes: e.target.value })} /></label>
         <button className="pequeno" onClick={() => setBusca({ mes: mesAnterior(mes) })}>Mês anterior</button>
       </div>
-      <Carrega caminho={`/workforce/me/timesheet?month=${mes}`} />
+      <Carrega caminho={`/workforce/me/timesheet?month=${mes}`} meu />
+      <Link to="/ponto/ajustes">Meus pedidos de ajuste</Link>
     </Shell>
   );
 }
@@ -94,7 +95,7 @@ export function ResumoTotais({ t }: { t: Totais }) {
   );
 }
 
-function VerEspelho({ e }: { e: Espelho }) {
+function VerEspelho({ e, meu }: { e: Espelho; meu?: boolean }) {
   const user = useUser();
   const visiveis = e.days.filter((d) => d.status !== "sem_escala" || d.punches.length > 0);
   const semEscala = e.days.length - visiveis.length;
@@ -107,9 +108,10 @@ function VerEspelho({ e }: { e: Espelho }) {
         {e.totals.pending > 0 && (
           <span className="notice warn">
             {e.totals.pending} dia(s) para decidir ou corrigir: ficam fora das horas até a decisão.{" "}
-            {podeVerEscalas(user)
+            {podeVerEscalas(user) && !meu
               ? <Link to={`/escalas/ocorrencias?inicio=${e.month}-01&fim=${ultimoDia(e.month)}`}>Ir para Ocorrências</Link>
-              : "O gestor ou o DP decide esses dias; depois eles entram nas horas."}
+              : <>O gestor ou o DP decide esses dias; depois eles entram nas horas.{" "}
+                {meu && <Link to="/ponto/ajustes">Pedir ajuste</Link>}</>}
           </span>
         )}
       </section>
@@ -121,7 +123,7 @@ function VerEspelho({ e }: { e: Espelho }) {
         <strong>Dia a dia</strong>
         {semEscala > 0 && <p className="muted small">{semEscala} dia(s) sem escala publicada e sem marcação não aparecem.</p>}
         <ul className="plain">
-          {visiveis.map((d) => <LinhaDia key={d.day} d={d} />)}
+          {visiveis.map((d) => <LinhaDia key={d.day} d={d} meu={meu && !e.closed} />)}
         </ul>
       </section>
       <ul className="plain muted small">{e.notes.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -135,7 +137,7 @@ function ultimoDia(mes: string): string {
   return `${mes}-${String(new Date(a, m, 0).getDate()).padStart(2, "0")}`;
 }
 
-function LinhaDia({ d }: { d: DiaEspelho }) {
+function LinhaDia({ d, meu }: { d: DiaEspelho; meu?: boolean }) {
   const s = SITUACAO_ESPELHO[d.status];
   return (
     <li className="item">
@@ -159,6 +161,9 @@ function LinhaDia({ d }: { d: DiaEspelho }) {
       {d.status_text && <span className="small muted">{d.status_text}</span>}
       {d.decisions.length > 0 && <span className="small">Decisão: {d.decisions.join(", ")}</span>}
       {d.alerts.map((a) => <span key={a} className="small notice warn">{a}</span>)}
+      {meu && (d.status === "pendente" || d.status === "falta") && (
+        <Link className="small" to={`/ponto/ajustes?dia=${d.day}`}>Pedir ajuste deste dia</Link>
+      )}
     </li>
   );
 }

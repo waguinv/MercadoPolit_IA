@@ -14,6 +14,7 @@ from app.api.deps import CurrentUser, DbSession, require_roles
 from app.models.user import Role, User
 from app.schemas import workforce as sc
 from app.services import workforce as svc
+from app.services import workforce_adjustments as adj
 from app.services import workforce_attendance as att
 from app.services import workforce_publish as pub
 from app.services import workforce_schedule as sched
@@ -382,6 +383,40 @@ def decide(store_id: UUID, body: sc.OccurrenceIn, db: DbSession, actor: Writer):
 
 MesQ = Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="Mês no formato AAAA-MM")]
 MesP = Annotated[str, Path(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+
+
+# ---------- etapa 6.4d: pedidos de ajuste ----------
+
+AjusteStatus = Annotated[
+    str | None, Query(alias="status", pattern="^(pendente|aprovado|recusado|cancelado)$")
+]
+
+
+@router.get("/workforce/me/adjustments", response_model=list[sc.AdjustmentOut])
+def my_adjustments(db: DbSession, user: CurrentUser):
+    """Pedidos de ajuste da própria pessoa (qualquer perfil ligado a uma pessoa da equipe)."""
+    return adj.mine(db, user)
+
+
+@router.post("/workforce/me/adjustments", response_model=sc.AdjustmentOut, status_code=201)
+def request_adjustment(body: sc.AdjustmentIn, db: DbSession, user: CurrentUser):
+    return _run(adj.create, db, user, body)
+
+
+@router.post("/workforce/me/adjustments/{request_id}/cancel", response_model=sc.AdjustmentOut)
+def cancel_adjustment(request_id: UUID, db: DbSession, user: CurrentUser):
+    return _run(adj.cancel, db, user, request_id)
+
+
+@router.get("/workforce/adjustments", response_model=list[sc.AdjustmentOut])
+def list_adjustments(db: DbSession, user: Reader, situacao: AjusteStatus = None):
+    """Pedidos das lojas que a pessoa acessa (administrador, gerente, auditor e DP)."""
+    return adj.for_managers(db, user, situacao)
+
+
+@router.post("/workforce/adjustments/{request_id}/decide", response_model=sc.AdjustmentOut)
+def decide_adjustment(request_id: UUID, body: sc.AdjustmentDecisionIn, db: DbSession, actor: Writer):
+    return _run(adj.decide, db, actor, request_id, body)
 
 
 @router.get("/workforce/me/timesheet", response_model=sc.TimesheetOut)

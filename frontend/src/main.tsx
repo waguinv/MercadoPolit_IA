@@ -28,6 +28,7 @@ import { MuralPage } from "./features/escalas/MuralPage";
 import { PeriodosPage } from "./features/escalas/PeriodosPage";
 import { PessoaPage } from "./features/escalas/PessoaPage";
 import { PublicarPage } from "./features/escalas/PublicarPage";
+import { MeusAjustesPage } from "./features/ponto/AjustesPage";
 import { EspelhoPage, MeuEspelhoPage } from "./features/ponto/EspelhoPage";
 import { FechamentoPage } from "./features/ponto/FechamentoPage";
 import { HojePage } from "./features/ponto/HojePage";
@@ -87,6 +88,7 @@ function App() {
       <Route path="/minha-escala" element={<MinhaEscalaPage />} />
       <Route path="/ponto" element={<MarcarPontoPage />} />
       <Route path="/ponto/espelho" element={<MeuEspelhoPage />} />
+      <Route path="/ponto/ajustes" element={<MeusAjustesPage />} />
       {podeVerEscalas(user) && <Route path="/escalas/espelho" element={<EspelhoPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/fechamento" element={<FechamentoPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/indicadores" element={<IndicadoresPage />} />}

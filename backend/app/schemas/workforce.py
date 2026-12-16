@@ -644,6 +644,58 @@ class OccurrenceIn(BaseModel):
         return (v.strip() or None) if v is not None else None
 
 
+AdjustmentKind = Literal["corrigir_marcacao", "justificar_falta"]
+
+
+class AdjustmentIn(BaseModel):
+    """Pedido da própria pessoa. Corrigir marcação exige qual marcação e o horário (minutos do dia; depois da
+    meia-noite, de 1440 em diante); justificar falta só o motivo."""
+
+    day: date
+    kind: AdjustmentKind
+    punch_kind: PunchKind | None = None
+    minute: int | None = Field(default=None, ge=0, le=2879)
+    reason: str = Field(min_length=5, max_length=500)
+    client_request_id: RequestId
+
+    @field_validator("reason")
+    @classmethod
+    def _motivo(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if len(v) < 5:
+            raise ValueError("Escreva o motivo com pelo menos 5 letras.")
+        return v
+
+
+class AdjustmentDecisionIn(BaseModel):
+    approve: bool
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("note")
+    @classmethod
+    def _nota(cls, v: str | None) -> str | None:
+        return (" ".join(v.split()) or None) if v is not None else None
+
+
+class AdjustmentOut(BaseModel):
+    id: UUID
+    employee_id: UUID
+    full_name: str
+    store_id: UUID
+    day: date
+    kind: str
+    label: str
+    punch_kind: str | None
+    minute: int | None
+    reason: str
+    status: str
+    created_at: datetime
+    decided_at: datetime | None
+    decision_note: str | None
+    can_decide: bool
+    can_cancel: bool
+
+
 class OccurrenceOut(BaseModel):
     id: UUID
     employee_id: UUID

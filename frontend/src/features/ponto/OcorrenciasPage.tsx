@@ -13,6 +13,8 @@ import {
 
 import { AbasEscalas, ComLoja, useAcao, useLoja } from "../escalas/comum";
 
+import { PedidosDaLoja } from "./AjustesPage";
+
 /** PON-03: marcações para conferir e decisões do gestor (atraso, falta, correção de ponto), com histórico. */
 export function OcorrenciasPage() {
   const loja = useLoja();
@@ -55,6 +57,7 @@ function Lista({ lojaId, inicio, fim }: { lojaId: string; inicio: string; fim: s
     <Loaded state={dados}>
       {(o) => (
         <>
+          <PedidosDaLoja lojaId={lojaId} aoDecidir={dados.reload} />
           <Secao marca="sino" titulo="Para conferir" aberta resumo={o.pending.length ? `${o.pending.length} marcação(ões)` : "Nada pendente"}>
             {o.pending.length === 0 && <p className="muted">Nenhuma marcação esperando decisão neste período.</p>}
             <ul className="plain">
