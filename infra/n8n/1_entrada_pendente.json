@@ -1,0 +1,113 @@
+{
+  "name": "MercadoPilot - Entrada pendente (Telegram)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "fdb8fcb3-8f9a-5358-9eb6-646487079dbd",
+      "name": "A cada 10 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://gestor.sysordemsistemas.com.br/api/v1/automation/pending-entries",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "551dcec6-fb8f-503d-9d82-771c2117eaf9",
+      "name": "Quem não marcou a entrada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monta UM aviso por pessoa e por dia (não repete a cada 10 minutos). Entrada: resposta de /automation/pending-entries.\nconst memoria = $getWorkflowStaticData('global');\nconst hoje = new Date().toISOString().slice(0, 10);\nif (memoria.dia !== hoje) { memoria.dia = hoje; memoria.avisados = []; }\nconst resposta = $input.first().json;\nconst novos = (resposta.entries || []).filter((e) => {\n  const chave = `${e.store_id}|${e.full_name}|${e.shift}`;\n  if (memoria.avisados.includes(chave)) return false;\n  memoria.avisados.push(chave);\n  return true;\n});\nif (novos.length === 0) return [];\nconst porLoja = {};\nfor (const e of novos) (porLoja[e.store_name] = porLoja[e.store_name] || []).push(e);\nreturn Object.entries(porLoja).map(([loja, lista]) => ({\n  json: {\n    texto: `Entrada pendente na ${loja}:\\n` + lista.map((e) =>\n      `- ${e.full_name}${e.sector_name ? ` (${e.sector_name})` : ''}, turno ${e.shift}, ${e.late_minutes} min de atraso`\n    ).join('\\n') + '\\nConfira na tela Hoje do MercadoPilot. Controle interno: não substitui o registro de ponto oficial.',\n  },\n}));\n"
+      },
+      "id": "d7cdc638-6439-5340-89dd-0a898c3b727e",
+      "name": "Montar aviso (sem repetir)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "COLOQUE_AQUI_O_ID_DO_GRUPO_DOS_GESTORES",
+        "text": "={{ $json.texto }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4a40d6bf-884d-5454-907b-8832c090f4ba",
+      "name": "Enviar no grupo dos gestores",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 10 minutos": {
+      "main": [
+        [
+          {
+            "node": "Quem não marcou a entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quem não marcou a entrada": {
+      "main": [
+        [
+          {
+            "node": "Montar aviso (sem repetir)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar aviso (sem repetir)": {
+      "main": [
+        [
+          {
+            "node": "Enviar no grupo dos gestores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "tags": []
+}

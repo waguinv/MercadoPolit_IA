@@ -150,7 +150,8 @@ sudo /opt/mercadopilot/infra/deploy/implantar.sh
 **n8n**
 1. Em **Configuração › Automação e IA › Chave do n8n**, crie a chave. Ela aparece **uma vez**: cole direto numa credencial do n8n
    (tipo "Header Auth", cabeçalho `X-Chave-Servico`). Não mande a chave por chat.
-2. No n8n, use um gatilho de horário e um nó HTTP (GET) para:
+2. **Fluxos prontos:** importe os arquivos de `infra/n8n/` seguindo `infra/n8n/LEIA-ME.md`. Para montar à mão, use um gatilho de
+   horário e um nó HTTP (GET) para:
    - `https://gestor.sysordemsistemas.com.br/api/v1/automation/events?after=N`: avisos novos (escala publicada, entrega pronta
      para a contabilidade). Guarde o `next_after` da resposta e use como `after` na próxima vez.
    - `.../api/v1/automation/pending-entries`: quem ainda não marcou a entrada (para avisar o gestor).

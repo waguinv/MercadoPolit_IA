@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rotaDoCaminho, somaLojas, ultimoDiaDoMes, valorMedida, type LojaFolha, type TotaisFolha } from "./contabilidade";
+import { podeIrPara, rotaDoCaminho, somaLojas, ultimoDiaDoMes, valorMedida, type LojaFolha, type TotaisFolha } from "./contabilidade";
 
 const zero: TotaisFolha = {
   people: 0, planned_minutes: 0, worked_minutes: 0, extra_minutes: 0, special_minutes: 0, night_minutes: 0,
@@ -28,5 +28,15 @@ describe("indicadores da folha (etapa 7.3)", () => {
     expect(ultimoDiaDoMes("2027-02")).toBe("2027-02-28");
     expect(rotaDoCaminho({ texto: "Ir", destino: "ponto_ocorrencias" }, "2026-12"))
       .toBe("/escalas/ocorrencias?inicio=2026-12-01&fim=2026-12-31");
+  });
+});
+
+describe("caminhos por perfil", () => {
+  const u = (role: string) => ({ role }) as unknown as Parameters<typeof podeIrPara>[0];
+  it("só mostra o botão a quem abre a tela de destino", () => {
+    expect(podeIrPara(u("admin"), { texto: "x", destino: "config_contabilidade" })).toBe(true);
+    expect(podeIrPara(u("manager"), { texto: "x", destino: "config_contabilidade" })).toBe(false);
+    expect(podeIrPara(u("hr"), { texto: "x", destino: "ponto_ocorrencias" })).toBe(true);
+    expect(podeIrPara(u("accountant"), { texto: "x", destino: "ponto_fechamento" })).toBe(false);
   });
 });

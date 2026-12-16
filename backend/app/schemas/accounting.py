@@ -335,3 +335,21 @@ class PayrollIndicatorsOut(BaseModel):
     stores: list[PayrollStore]
     total: PayrollMonth
     notes: list[str]
+
+
+# ---------- arquivo do Domínio: botão pronto, esperando o layout oficial (base da etapa 7.2)
+
+
+class DominioItem(BaseModel):
+    label: str
+    ok: bool
+    message: str
+    link: Link | None = None
+
+
+class DominioCheck(BaseModel):
+    """O que falta para gerar o arquivo de lançamentos no layout do Domínio."""
+
+    layout_installed: bool
+    can_generate: bool
+    items: list[DominioItem]

@@ -80,6 +80,17 @@ def generate_file(delivery_id: UUID, body: sc.RequestIn, db: DbSession, actor: W
     return _run(svc.generate_file, db, actor, delivery_id, body)
 
 
+@router.get("/deliveries/{delivery_id}/dominio", response_model=sc.DominioCheck)
+def dominio_check(delivery_id: UUID, db: DbSession, user: Reader):
+    """O que falta para o arquivo no layout do Domínio (o layout oficial entra na etapa 7.2)."""
+    return _run(svc.dominio_check, db, user, delivery_id)
+
+
+@router.post("/deliveries/{delivery_id}/dominio", response_model=sc.DominioCheck)
+def generate_dominio(delivery_id: UUID, body: sc.RequestIn, db: DbSession, actor: Writer):
+    return _run(svc.generate_dominio, db, actor, delivery_id, body)
+
+
 @router.post("/deliveries/{delivery_id}/transition", response_model=sc.DeliveryOut)
 def transition(delivery_id: UUID, body: sc.TransitionIn, db: DbSession, actor: Talker):
     return _run(svc.transition, db, actor, delivery_id, body)

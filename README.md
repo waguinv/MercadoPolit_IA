@@ -130,6 +130,11 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## Preparação para o teste no celular
+- Botão "Gerar arquivo do Domínio" na entrega da folha: mostra o que falta; o arquivo sai quando o layout oficial for instalado (7.2).
+- Fluxos do n8n prontos para importar em `infra/n8n/` (Telegram para gestores, e-mail noreply para contabilidade e resumo).
+- Roteiro do teste real: `docs/ROTEIRO_TESTE_PONTO.md`.
+
 ## O que existe na Etapa 7.3 (Contabilidade: painel completo)
 - Indicadores da folha no painel: horas além do previsto, em folga ou feriado, noturnas, faltas, atrasos e saldo, do mês e em 6 meses.
 - Mês com o ponto fechado usa os números fechados; mês aberto aparece como parcial. Só quantidades, sem nomes nem valores.

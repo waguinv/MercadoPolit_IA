@@ -457,6 +457,8 @@ a.entrega-cartao { text-decoration: none; color: inherit; }
 .conversa { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-btn); border: 1px solid var(--borda); }
 .conversa--resolvida { background: var(--bg); }
 .mensagem { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda); }
+.dominio-item { align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-sm); }
+.dominio-item .badge { flex: none; }
 /* etapa 7.3: indicadores da folha (quadros e tendência de 6 meses) */
 .quadros-folha { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); }
 .quadro-folha { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-btn); background: var(--bg); min-width: 0; }

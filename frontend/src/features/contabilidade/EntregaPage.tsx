@@ -6,7 +6,8 @@ import { api } from "../../lib/api";
 import { useUser } from "../../lib/auth";
 import {
   AVISO_CONTABILIDADE, ESTADO_ENTREGA, PAPEL_MENSAGEM, TOM_ENTREGA, baixarArquivo, dataCurta, ehContador, quando,
-  rotaDoCaminho, tamanho, textoPrazo, type Arquivo, type Bloqueio, type Entrega, type EstadoEntrega, type Pendencia,
+  podeIrPara, podePrepararEntrega, rotaDoCaminho, tamanho, textoPrazo,
+  type Arquivo, type Bloqueio, type ConferenciaDominio, type Entrega, type EstadoEntrega, type Pendencia,
 } from "../../lib/contabilidade";
 import { newClientKey } from "../../lib/countQueue";
 import { nomeMes } from "../../lib/ponto";
@@ -72,6 +73,8 @@ function Conteudo({ d, recarregar }: { d: Entrega; recarregar: () => Promise<voi
 
       {acao.erro && <ErrorBox message={acao.erro} />}
 
+      {d.area === "folha" && <ArquivoDominio d={d} />}
+
       {(d.blockers_list.length > 0 || d.warnings.length > 0) && (
         <section className="card stack-tight">
           <strong>
@@ -93,7 +96,6 @@ function Conteudo({ d, recarregar }: { d: Entrega; recarregar: () => Promise<voi
         {d.actions.generate && (
           <p className="muted small">
             A planilha sai do fechamento do ponto da loja. Gerar de novo cria outra versão; a anterior fica guardada.
-            O arquivo no layout do Domínio entra na próxima etapa, quando a contabilidade enviar o layout oficial.
           </p>
         )}
         {d.actions.ready && (
@@ -176,11 +178,58 @@ function Conteudo({ d, recarregar }: { d: Entrega; recarregar: () => Promise<voi
   );
 }
 
+/** Arquivo de lançamentos no layout do Domínio: o botão já existe e diz o que falta; o layout oficial vem da contabilidade. */
+function ArquivoDominio({ d }: { d: Entrega }) {
+  const user = useUser();
+  const conf = useLoad(() => api<ConferenciaDominio>(`/accounting/deliveries/${d.id}/dominio`), [d.id, d.state, d.files.length]);
+  const acao = useAcao();
+  const [pedido] = useState(newClientKey);
+  const prepara = podePrepararEntrega(user) && (d.state === "em_preparacao" || d.state === "em_conferencia");
+  return (
+    <section className="card stack-tight">
+      <strong>Arquivo para importar no Domínio</strong>
+      <Loaded state={conf}>
+        {(c) => (
+          <>
+            <ul className="plain stack-tight">
+              {c.items.map((i) => (
+                <li key={i.label} className="row dominio-item">
+                  <Badge status={i.ok ? "approved" : "in_review"} label={i.ok ? "Pronto" : "Falta"} />
+                  <span className="grow"><strong>{i.label}:</strong> {i.message}{" "}
+                    {i.link && podeIrPara(user, i.link) && <Link to={rotaDoCaminho(i.link, d.month)}>{i.link.texto}</Link>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {prepara && (
+              <button className={c.can_generate ? "primary" : ""} disabled={acao.ocupado}
+                onClick={() => void acao.rodar(async () => {
+                  await api(`/accounting/deliveries/${d.id}/dominio`, { method: "POST", body: { client_request_id: pedido } });
+                  await conf.reload();
+                })}>
+                Gerar arquivo do Domínio
+              </button>
+            )}
+            {acao.erro && <ErrorBox message={acao.erro} />}
+            {!c.layout_installed && (
+              <p className="muted small">
+                Enquanto o layout oficial não chega, a contabilidade usa a planilha de conferência abaixo. O sistema não inventa
+                o formato do Domínio: ele é instalado a partir do layout e de um arquivo de exemplo enviados pela contabilidade.
+              </p>
+            )}
+          </>
+        )}
+      </Loaded>
+    </section>
+  );
+}
+
 function Aviso({ b, mes, contador }: { b: Bloqueio; mes: string; contador: boolean }) {
+  const user = useUser();
   return (
     <span className="notice warn">
       {b.message}{" "}
-      {b.link && !contador && <Link to={rotaDoCaminho(b.link, mes)}>{b.link.texto}</Link>}
+      {b.link && !contador && podeIrPara(user, b.link) && <Link to={rotaDoCaminho(b.link, mes)}>{b.link.texto}</Link>}
     </span>
   );
 }

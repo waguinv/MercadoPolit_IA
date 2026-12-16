@@ -586,9 +586,39 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    (**concluídos**, ver "Etapa 6.4d"; papéis diferentes por loja para a mesma pessoa ainda pendentes).
    Especificação: `docs/MODULO_ESCALAS_PONTO.md`; referência: `docs/ESCALAS_REFERENCIA_PRODUTO.md`.
 6. **Módulo Contabilidade** (pedido do dono em 2026-12-15), celular e computador: 7.1 base (**concluída**, ver "Etapa 7.1") →
-   7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16; aguarda o layout oficial, arquivo de exemplo,
-   códigos e rubricas da contabilidade) → 7.3 painel completo (**concluído**, ver "Etapa 7.3").
+   7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16: depois dos testes do app; o botão já existe,
+   ver "Preparação para o teste"; aguarda o layout oficial, arquivo de exemplo, códigos e rubricas da contabilidade) → 7.3 painel completo (**concluído**, ver "Etapa 7.3").
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+
+## Preparação para o teste no celular, botão do Domínio e fluxos do n8n (2026-12-16)
+
+Pedido do dono em 2026-12-16: deixar o botão do Domínio pronto (a 7.2 fica para depois dos testes), ligar a IA, sugerir o canal do
+n8n e deixar tudo pronto para o teste real no celular.
+
+### Entregue
+- **Botão "Gerar arquivo do Domínio"** na entrega da folha (`CTB-03`), com a lista do que falta: layout oficial, ponto do mês fechado,
+  código da empresa, código de cada pessoa e códigos das rubricas, cada um com o caminho até a tela que resolve (só para quem abre a
+  tela). Rotas `GET/POST /accounting/deliveries/{id}/dominio`. **Nenhum arquivo é gerado**: enquanto o layout oficial não estiver
+  instalado (`LAYOUT_DOMINIO_INSTALADO = False`), o botão responde dizendo o que falta. O formato não é inventado.
+- Atalhos "Ir para..." dos avisos da contabilidade agora aparecem só para quem consegue abrir a tela de destino (antes, um gerente
+  via "Ir para Códigos e acesso", tela só do administrador).
+- **Fluxos do n8n** prontos para importar (`infra/n8n/`, com `LEIA-ME.md`): entrada pendente (Telegram, um aviso por pessoa por dia),
+  escala publicada (Telegram) e folha pronta (e-mail noreply para a contabilidade), resumo da semana (e-mail, segunda às 7h). Só
+  valores de exemplo (`COLOQUE_AQUI_...`); nenhuma chave no Git.
+- **Roteiro do teste no celular** em produção: `docs/ROTEIRO_TESTE_PONTO.md` (preparar, funcionário, gestor/DP, o que anotar, depois).
+
+### Verificado
+- `pytest -q`: 391 passaram, 16 ignorados (Postgres só no CI); `ruff check .` limpo; 2 testes novos (`test_dominio_botao.py`).
+- 8 de 8 quebras de propósito pegas (layout fingido, gerar sem conferir, ponto aberto, empresa, pessoas e rubricas sem código,
+  contabilidade gerando, outra organização); 2 delas só depois de reforçar o teste.
+- `npm test`: 91 passaram; tipos e build OK.
+- A lógica dos nós de código do n8n rodada com dados fictícios (`node infra/n8n/testar_codigo.js`).
+- Sem migração nesta etapa.
+
+### NÃO verificado
+- Os fluxos **não foram importados num n8n de verdade** (não há n8n aqui); confira na VPS seguindo `infra/n8n/LEIA-ME.md`.
+- IA em produção: depende do dono gravar a chave no servidor (`ativar_ia.sh`).
+- O teste real no celular é o próximo passo do dono.
 
 ## Etapa 7.3 — Contabilidade: painel completo (indicadores e tendência da folha): CONCLUÍDA (verificada em SQLite e no navegador local, 2026-12-16)
 

@@ -1158,3 +1158,101 @@ def set_setting(db: Session, admin: User, area: str, data: sc.SettingIn) -> sc.M
     )
     db.commit()
     return mappings(db, admin)
+
+
+# ---------- arquivo do Domínio: o botão já existe; o gerador entra com o layout oficial (etapa 7.2)
+
+# Fica False até o layout oficial "Importação de lançamentos" do Domínio Folha, enviado pela contabilidade,
+# ser implementado e conferido caractere a caractere com o arquivo de exemplo deles. O layout não é inventado.
+LAYOUT_DOMINIO_INSTALADO = False
+
+
+def _dominio_itens(db: Session, d: AcDelivery, p: AcPeriod) -> list[sc.DominioItem]:
+    store = db.get(Store, d.store_id)
+    cfg = sc.Link(texto="Ir para Códigos e acesso", destino="config_contabilidade")
+    itens = [
+        sc.DominioItem(
+            label="Layout oficial do Domínio",
+            ok=LAYOUT_DOMINIO_INSTALADO,
+            message="Instalado." if LAYOUT_DOMINIO_INSTALADO else
+            "A contabilidade envia o layout de importação de lançamentos e um arquivo de exemplo que já "
+            "importou certo; com eles, o arquivo é instalado no sistema.",
+        )
+    ]
+    fech = _fechamento(db, d.store_id, p.month)
+    fechado = fech is not None and fech.state == "fechado"
+    itens.append(sc.DominioItem(
+        label="Ponto do mês fechado",
+        ok=fechado,
+        message="Fechado." if fechado else f"Feche o ponto de {_mm(p.month)} da {store.name}.",
+        link=None if fechado else sc.Link(texto="Ir para Fechamento do ponto", destino="ponto_fechamento"),
+    ))
+    empresa = _codigo(db, d.organization_id, "empresa", str(d.store_id)) is not None
+    itens.append(sc.DominioItem(
+        label="Código da empresa no Domínio",
+        ok=empresa,
+        message="Informado." if empresa else f"Informe o código da {store.name} no Domínio.",
+        link=None if empresa else cfg,
+    ))
+    pessoas = [
+        str(x) for x in db.scalars(
+            select(WfEmployee.id).where(WfEmployee.store_id == d.store_id, WfEmployee.is_active.is_(True))
+        )
+    ]
+    com = {
+        m for m in db.scalars(
+            select(AcMapping.key).where(
+                AcMapping.organization_id == d.organization_id,
+                AcMapping.kind == "empregado",
+                AcMapping.destination == DESTINO,
+                AcMapping.key.in_(pessoas),
+            )
+        )
+    } if pessoas else set()
+    sem = len(pessoas) - len(com)
+    itens.append(sc.DominioItem(
+        label="Código de cada pessoa da equipe",
+        ok=bool(pessoas) and sem == 0,
+        message=(
+            "Nenhuma pessoa ativa na equipe desta loja." if not pessoas
+            else "Todas com código." if sem == 0
+            else f"{sem} pessoa{'s' if sem > 1 else ''} sem código de empregado no Domínio."
+        ),
+        link=None if pessoas and sem == 0 else cfg,
+    ))
+    faltam = [rotulo for k, rotulo in RUBRICAS if _codigo(db, d.organization_id, "rubrica", k) is None]
+    itens.append(sc.DominioItem(
+        label="Códigos das rubricas",
+        ok=not faltam,
+        message="Todas com código." if not faltam else "Sem código: " + ", ".join(faltam) + ".",
+        link=None if not faltam else cfg,
+    ))
+    return itens
+
+
+def dominio_check(db: Session, user: User, delivery_id: UUID) -> sc.DominioCheck:
+    d = _entrega(db, user, delivery_id)
+    p = db.get(AcPeriod, d.period_id)
+    itens = _dominio_itens(db, d, p)
+    return sc.DominioCheck(
+        layout_installed=LAYOUT_DOMINIO_INSTALADO,
+        can_generate=all(i.ok for i in itens) and _escreve(user) and d.state in EDITA_ENTREGA,
+        items=itens,
+    )
+
+
+def generate_dominio(db: Session, actor: User, delivery_id: UUID, data: sc.RequestIn) -> sc.DominioCheck:
+    """Gerar o arquivo do Domínio. Sem o layout oficial instalado, responde 409 dizendo o que falta."""
+    d = _entrega(db, actor, delivery_id)
+    p = db.get(AcPeriod, d.period_id)
+    _aberta(p)
+    if d.area != "folha":
+        raise ConflictError(f"A área {AREAS[d.area]} ainda não tem arquivo para gerar.")
+    faltam = [i for i in _dominio_itens(db, d, p) if not i.ok]
+    if faltam:
+        raise ConflictError(
+            "Ainda não dá para gerar o arquivo do Domínio. Falta: "
+            + "; ".join(f"{i.label.lower()} ({i.message.rstrip('.')})" for i in faltam)
+            + "."
+        )
+    raise ConflictError("O gerador do arquivo do Domínio ainda não está instalado.")  # pragma: no cover

@@ -5,7 +5,7 @@ import { Badge, EmptyState, ErrorBox, Icon, Loaded, Shell, useLoad } from "../..
 import { api } from "../../lib/api";
 import { isAdmin, useUser } from "../../lib/auth";
 import {
-  AVISO_CONTABILIDADE, ESTADO_ENTREGA, SITUACAO_COMPETENCIA, dataCurta, ehContador, quando, rotaDoCaminho, textoPrazo,
+  AVISO_CONTABILIDADE, ESTADO_ENTREGA, SITUACAO_COMPETENCIA, dataCurta, ehContador, podeIrPara, quando, rotaDoCaminho, textoPrazo,
   type EstadoEntrega, type Painel,
 } from "../../lib/contabilidade";
 import { newClientKey } from "../../lib/countQueue";
@@ -150,7 +150,7 @@ export function PainelPage() {
                   {p.blockers.map((b, n) => (
                     <li key={n} className="notice warn">
                       <span><strong>{b.store_name}:</strong> {b.message}</span>{" "}
-                      {b.link && !ehContador(user) && <Link to={rotaDoCaminho(b.link, p.month, b.delivery_id)}>{b.link.texto}</Link>}
+                      {b.link && podeIrPara(user, b.link) && <Link to={rotaDoCaminho(b.link, p.month, b.delivery_id)}>{b.link.texto}</Link>}
                       {" "}<Link to={`/contabilidade/entregas/${b.delivery_id}`}>Abrir a entrega</Link>
                     </li>
                   ))}

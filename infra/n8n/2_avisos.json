@@ -1,0 +1,208 @@
+{
+  "name": "MercadoPilot - Escala publicada (Telegram) e entrega pronta (e-mail)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "d33e305f-b9f6-5131-9a64-a423525e612e",
+      "name": "A cada 5 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $getWorkflowStaticData('global');\nreturn [{ json: { after: m.after || 0 } }];\n"
+      },
+      "id": "d274e5e8-1f9c-5840-b37f-44255c64b356",
+      "name": "Até onde já leu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://gestor.sysordemsistemas.com.br/api/v1/automation/events?after={{ $json.after }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "3658f3b4-caf3-5a03-9d20-d7264ff8bf19",
+      "name": "Avisos novos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lê os avisos novos (escala publicada, entrega pronta) e separa por canal. Guarda até onde já leu.\nconst memoria = $getWorkflowStaticData('global');\nconst resposta = $input.first().json;\nmemoria.after = resposta.next_after;\nconst site = 'https://gestor.sysordemsistemas.com.br';\nconst saida = [];\nfor (const ev of resposta.events || []) {\n  const d = ev.data || {};\n  if (ev.kind === 'escala_publicada') {\n    const ini = (d.inicio || '').split('-').reverse().join('/');\n    const fim = (d.fim || '').split('-').reverse().join('/');\n    saida.push({ json: { canal: 'telegram', texto:\n      `${d.correcao ? 'Escala corrigida' : 'Escala publicada'} na ${d.loja}: ${ini} a ${fim}` +\n      ` (revisão ${d.revisao}, ${d.pessoas} pessoas). Cada pessoa vê a sua em Minha escala.` } });\n  } else if (ev.kind === 'entrega_contabil_pronta') {\n    const [a, m] = (d.competencia || '').split('-');\n    saida.push({ json: { canal: 'email',\n      assunto: `Folha ${m}/${a} da ${d.loja} pronta para baixar`,\n      texto: `A entrega da folha ${m}/${a} da ${d.loja} está pronta no MercadoPilot.\\n` +\n        `Abra: ${site}${d.caminho}\\n\\nMensagem automática: não responda este e-mail.` } });\n  }\n}\nreturn saida;\n"
+      },
+      "id": "f24e91f5-42af-5ea8-a023-79cd843738d0",
+      "name": "Separar avisos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter((i) => i.json.canal === 'telegram');\n"
+      },
+      "id": "d6651cb0-6ad0-5032-9212-5ca36d07762d",
+      "name": "Só os do Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter((i) => i.json.canal === 'email');\n"
+      },
+      "id": "92e098fe-37b0-53c9-93cc-104083aff35f",
+      "name": "Só os de e-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "COLOQUE_AQUI_O_ID_DO_GRUPO_DOS_GESTORES",
+        "text": "={{ $json.texto }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4a40d6bf-884d-5454-907b-8832c090f4ba",
+      "name": "Enviar no grupo dos gestores",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "COLOQUE_AQUI_O_EMAIL_NOREPLY",
+        "toEmail": "COLOQUE_AQUI_O_EMAIL_DA_CONTABILIDADE",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texto }}",
+        "options": {}
+      },
+      "id": "5becae26-0514-591d-bfbb-9b501f029287",
+      "name": "E-mail para a contabilidade",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1000,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Até onde já leu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Até onde já leu": {
+      "main": [
+        [
+          {
+            "node": "Avisos novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisos novos": {
+      "main": [
+        [
+          {
+            "node": "Separar avisos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar avisos": {
+      "main": [
+        [
+          {
+            "node": "Só os do Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Só os de e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Só os do Telegram": {
+      "main": [
+        [
+          {
+            "node": "Enviar no grupo dos gestores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Só os de e-mail": {
+      "main": [
+        [
+          {
+            "node": "E-mail para a contabilidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "tags": []
+}

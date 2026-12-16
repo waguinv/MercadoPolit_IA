@@ -110,6 +110,20 @@ export function ultimoDiaDoMes(mes: string): string {
   return `${mes}-${String(new Date(a, m, 0).getDate()).padStart(2, "0")}`;
 }
 
+/** Arquivo no layout do Domínio: o que falta (o layout oficial entra na etapa 7.2). */
+export interface ItemDominio { label: string; ok: boolean; message: string; link: Caminho | null }
+export interface ConferenciaDominio { layout_installed: boolean; can_generate: boolean; items: ItemDominio[] }
+
+/** Só mostra o "Ir para…" a quem consegue abrir a tela de destino. */
+export function podeIrPara(u: User, c: Caminho): boolean {
+  if (u.role === "accountant") return false;
+  if (c.destino === "config_contabilidade") return u.role === "admin";
+  if (c.destino === "ponto_fechamento" || c.destino === "ponto_ocorrencias" || c.destino === "equipe") {
+    return ["admin", "manager", "auditor", "hr"].includes(u.role);
+  }
+  return true;
+}
+
 /** Etapa 7.3: indicadores da folha (só quantidades). */
 export interface TotaisFolha {
   people: number; planned_minutes: number; worked_minutes: number; extra_minutes: number; special_minutes: number;

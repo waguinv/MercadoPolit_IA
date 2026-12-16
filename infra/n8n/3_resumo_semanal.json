@@ -1,0 +1,117 @@
+{
+  "name": "MercadoPilot - Resumo da semana (e-mail)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "4c06954a-4117-556a-a87a-dee900b6e413",
+      "name": "Segunda às 7h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://gestor.sysordemsistemas.com.br/api/v1/automation/weekly-summary",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "dcbc26a3-a700-5e8d-8fb4-0adfd7c18de9",
+      "name": "Números da semana",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Resumo da semana anterior por loja, em texto simples (os números vêm prontos do MercadoPilot).\nconst r = $input.first().json;\nconst pct = (x) => (x && x.valor_pct !== null && x.valor_pct !== undefined ? `${String(x.valor_pct).replace('.', ',')}%` : 'sem dado');\nconst data = (s) => s.split('-').reverse().join('/');\nconst linhas = (r.stores || []).map((s) => {\n  const d = s.data;\n  return `${s.store_name}\\n` +\n    `- Cobertura planejada: ${pct(d.cobertura_planejada)}; realizada: ${pct(d.cobertura_realizada)}\\n` +\n    `- Pontualidade: ${pct(d.pontualidade)}; atrasos: ${d.atrasos}\\n` +\n    `- Faltas: ${d.faltas_injustificadas} injustificadas, ${d.faltas_justificadas} justificadas, ${d.faltas_em_analise} em análise\\n` +\n    `- Pendências para decidir: ${d.pendencias}`;\n});\nreturn [{ json: {\n  assunto: `Resumo da semana ${data(r.start)} a ${data(r.end)}`,\n  texto: `Resumo da semana ${data(r.start)} a ${data(r.end)}\\n\\n${linhas.join('\\n\\n')}\\n\\n` +\n    'Controle interno: não substitui o registro de ponto oficial. Mensagem automática: não responda.',\n} }];\n"
+      },
+      "id": "5668f0d4-6154-5a34-8609-511a9cece70d",
+      "name": "Montar resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "COLOQUE_AQUI_O_EMAIL_NOREPLY",
+        "toEmail": "COLOQUE_AQUI_O_SEU_EMAIL",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texto }}",
+        "options": {}
+      },
+      "id": "f77a8ef6-dfb8-56c4-8850-887559608b9c",
+      "name": "E-mail para o dono",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Segunda às 7h": {
+      "main": [
+        [
+          {
+            "node": "Números da semana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Números da semana": {
+      "main": [
+        [
+          {
+            "node": "Montar resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar resumo": {
+      "main": [
+        [
+          {
+            "node": "E-mail para o dono",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "tags": []
+}
