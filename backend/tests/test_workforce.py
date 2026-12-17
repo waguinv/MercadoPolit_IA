@@ -277,6 +277,79 @@ def test_feriados_nacionais_carregam_uma_vez_e_aceitam_municipal(client, wf):
     assert client.delete(f"/api/v1/workforce/holidays/{r.json()['id']}", headers=h).status_code == 204
 
 
+def test_pascoa_e_datas_moveis():
+    assert [wr.easter(a).isoformat() for a in (2025, 2026, 2027)] == ["2025-04-20", "2026-04-05", "2027-03-28"]
+    assert wr.holiday_rule_day("pascoa:-2", 2026).isoformat() == "2026-04-03"  # Paixão
+    assert wr.holiday_rule_day("pascoa:+60", 2026).isoformat() == "2026-06-04"  # Corpus Christi
+    assert wr.holiday_rule_day("pascoa:-47", 2026).isoformat() == "2026-02-17"  # Carnaval (terça)
+    assert wr.holiday_rule_day("fixa:08-15", 2027).isoformat() == "2027-08-15"
+    assert wr.holiday_rule_day("fixa:02-30", 2027) is None and wr.holiday_rule_day("xyz", 2027) is None
+
+
+def test_feriados_automaticos_sem_digitar(client, wf, db):
+    h = wf["h"]
+    base = f"/api/v1/stores/{wf['sid']}/workforce/holidays"
+    # Sem nenhum clique: os 9 nacionais de data fixa já aparecem, em qualquer ano.
+    for ano in (2026, 2031):
+        lista = client.get(base + f"?year={ano}", headers=h).json()
+        assert len(lista) == 9 and all(x["automatic"] and x["by_law"] and x["is_active"] for x in lista)
+    # Feriado da cidade com "repetir todo ano": cadastrado uma vez, aparece nos anos seguintes.
+    r = client.post(base, json={"day": "2026-04-05", "name": "Aniversário da cidade", "scope": "municipal",
+                                "repeat": True}, headers=h)
+    assert r.status_code == 201 and r.json()["rule"] == "fixa:04-05"
+    assert any(x["day"] == "2027-04-05" and x["automatic"] for x in client.get(base + "?year=2027", headers=h).json())
+    # Sugestão aceita (Corpus Christi): data recalculada pela Páscoa em cada ano.
+    sug = client.get(base + "/suggestions?year=2026", headers=h).json()
+    assert {x["name"] for x in sug} >= {"Corpus Christi", "Sexta-feira da Paixão"}
+    assert client.post(base + "/suggestions?year=2026", json={"rule": "pascoa:+60"}, headers=h).status_code == 201
+    dias27 = {x["day"] for x in client.get(base + "?year=2027", headers=h).json()}
+    assert "2027-05-27" in dias27
+    assert all(x["rule"] != "pascoa:+60" for x in client.get(base + "/suggestions?year=2027", headers=h).json())
+    assert client.post(base + "/suggestions?year=2026", json={"rule": "pascoa:+99"}, headers=h).status_code == 409
+    # Nacional é lei: não se dispensa nem para de repetir.
+    assert client.post(base + "/dismiss", json={"rule": "fixa:12-25", "year": 2026}, headers=h).status_code == 409
+    # Feriado da cidade dispensado só em 2026: fica inativo em 2026, fora da escala e do ponto; volta em 2027.
+    d = client.post(base + "/dismiss", json={"rule": "fixa:04-05", "year": 2026}, headers=h)
+    assert d.status_code == 201 and d.json()["is_active"] is False
+    from app.services import workforce as svc
+    ativos = svc.active_holiday_names(db, wf["sid"], date(2026, 1, 1), date(2027, 12, 31))
+    assert date(2026, 4, 5) not in ativos and date(2027, 4, 5) in ativos and date(2026, 12, 25) in ativos
+    assert client.post(f"/api/v1/workforce/holidays/{d.json()['id']}/restore", headers=h).json()["is_active"]
+    assert date(2026, 4, 5) in svc.active_holiday_names(db, wf["sid"], date(2026, 4, 1), date(2026, 4, 30))
+    # Para de repetir o da cidade: some dos anos seguintes.
+    assert client.post(f"/api/v1/workforce/holidays/{r.json()['id']}/stop-repeat", headers=h).status_code == 204
+    assert all(x["day"] != "2027-04-05" for x in client.get(base + "?year=2027", headers=h).json())
+    # Outra organização não dispensa nem lê.
+    outro = auth(client, "admin@b.com")
+    assert client.post(base + "/dismiss", json={"rule": "fixa:01-01", "year": 2026}, headers=outro).status_code == 404
+    assert client.get(base + "?year=2026", headers=outro).status_code == 404
+
+
+def test_nacional_gravado_pelo_botao_antigo_volta_sozinho_ao_remover(client, wf):
+    h = wf["h"]
+    base = f"/api/v1/stores/{wf['sid']}/workforce/holidays"
+    # Antes, o botão gravava os nacionais sem regra de repetição: simula um desses gravando direto.
+    r = client.post(base, json={"day": "2026-11-02", "name": "Finados", "scope": "nacional"}, headers=h)
+    assert r.status_code == 201
+    assert client.delete(f"/api/v1/workforce/holidays/{r.json()['id']}", headers=h).status_code == 204
+    finados = [x for x in client.get(base + "?year=2026", headers=h).json() if x["day"] == "2026-11-02"]
+    assert len(finados) == 1 and finados[0]["is_active"] and finados[0]["automatic"]  # a lei o traz de volta
+
+
+def test_feriado_inativo_no_mesmo_dia_nao_esconde_o_nacional(client, wf, db):
+    h = wf["h"]
+    base = f"/api/v1/stores/{wf['sid']}/workforce/holidays"
+    r = client.post(base, json={"day": "2026-12-25", "name": "Festa local", "scope": "municipal"}, headers=h)
+    assert r.status_code == 201
+    from uuid import UUID
+
+    from app.models import WfHoliday
+    from app.services import workforce as svc
+    db.get(WfHoliday, UUID(r.json()["id"])).is_active = False  # dispensado no mesmo dia do Natal
+    db.commit()
+    assert date(2026, 12, 25) in svc.active_holiday_names(db, wf["sid"], date(2026, 12, 1), date(2026, 12, 31))
+
+
 # ---------- loja ----------
 
 def test_endereco_e_coordenadas_da_loja(client, world, db, monkeypatch):

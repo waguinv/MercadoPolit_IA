@@ -106,6 +106,8 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Módulo isolado (tabelas `wf_*`, sem depender de estoque ou ERP): setores, equipe, vínculos com vigência (5x2 ou 6x1), turnos, feriados
   e regras da CLT com vigência e origem. O validador único confere turnos e vínculos; regra obrigatória bloqueia, alerta só avisa.
 - Telas em `/escalas` (turnos, setores e feriados), `/escalas/equipe` e `/escalas/regras`; endereço, CNPJ e localização da loja em Configuração.
+- Feriados nacionais automáticos todo ano; Paixão, Corpus Christi e Carnaval como sugestão de um toque; os da cidade repetem
+  sozinhos. Novo turno: saída, intervalo e código calculados a partir da entrada e da jornada.
 - É controle interno de apoio: não substitui o ponto oficial nem garante conformidade. Detalhes em `docs/MODULO_ESCALAS_PONTO.md`.
 
 ## O que existe na Etapa 6.2 (Escalas: grade e validador)

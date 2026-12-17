@@ -589,3 +589,140 @@ a.entrega-cartao { text-decoration: none; color: inherit; }
 @media (min-width: 720px) {
   .ficha__dados > div { grid-template-columns: 120px 1fr; }
 }
+
+/* ---------- abas de um módulo (Escalas): barra com sublinhado, rola de lado no celular */
+.abas-modulo {
+  display: flex; gap: var(--sp-1); overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--borda); margin-bottom: var(--sp-1);
+}
+.abas-modulo::-webkit-scrollbar { display: none; }
+.abas-modulo__aba {
+  flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 var(--sp-3);
+  color: var(--texto-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); text-decoration: none; white-space: nowrap;
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+.abas-modulo__aba:hover { color: var(--so-institucional); }
+.abas-modulo__aba[aria-current="page"] { color: var(--so-institucional); border-bottom-color: var(--so-verde); }
+
+/* ---------- painel de números no topo de uma tela */
+.painel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.painel__item:not(.painel__item--largo) { flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.painel__item {
+  display: flex; align-items: center; gap: var(--sp-3); min-height: 72px; padding: var(--sp-3);
+  background: var(--card); border: 1px solid var(--borda); border-radius: var(--r-card); box-shadow: var(--shadow-card);
+  text-align: left; font-weight: var(--fw-regular); color: var(--texto); min-width: 0;
+}
+.painel__item:hover { border-color: var(--so-verde); }
+.painel__item > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.painel__item strong { font-size: var(--fs-lg); line-height: 1.15; color: var(--so-institucional); font-variant-numeric: tabular-nums; }
+.painel__item small { font-size: var(--fs-xs); color: var(--texto-2); }
+.painel__texto { font-size: var(--fs-md) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.painel__item--largo { grid-column: 1 / -1; }
+.painel__icone {
+  width: 36px; height: 36px; border-radius: 12px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--so-verde) 16%, var(--card)); color: var(--so-institucional);
+}
+
+/* ---------- seletor de partes de uma tela (um botão por parte) */
+.partes {
+  display: flex; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none;
+  background: color-mix(in srgb, var(--borda) 70%, var(--card)); border-radius: var(--r-btn);
+}
+.partes::-webkit-scrollbar { display: none; }
+.partes__aba {
+  flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: 9px; background: transparent;
+  color: var(--texto-2); font-size: var(--fs-sm); white-space: nowrap;
+}
+.partes__aba[aria-selected="true"] { background: var(--card); color: var(--so-institucional); box-shadow: 0 1px 3px rgba(0, 41, 31, .12); }
+.partes__num {
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--so-verde) 22%, var(--card)); color: var(--so-institucional); font-size: var(--fs-xs);
+}
+.secao--plana .secao__cabeca { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--borda); }
+
+/* ---------- turnos: cartões com linha do tempo de 24 h */
+.turnos { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.turno {
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--borda); border-radius: var(--r-btn); background: var(--card);
+}
+.turno--fora { opacity: .65; }
+.turno--editando { border-color: var(--so-verde); }
+.turno__topo { display: flex; align-items: center; gap: var(--sp-3); }
+.turno__codigo {
+  flex: none; min-width: 48px; height: 40px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--so-institucional); color: var(--so-verde); font-weight: var(--fw-bold); font-size: var(--fs-sm); letter-spacing: .02em;
+}
+.turno__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.turno__nome strong { color: var(--so-institucional); }
+.turno__nome small { color: var(--texto-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.turno__total { display: flex; flex-direction: column; align-items: flex-end; font-weight: var(--fw-bold); color: var(--so-institucional); font-variant-numeric: tabular-nums; }
+.turno__total small { font-weight: var(--fw-regular); font-size: var(--fs-xs); color: var(--texto-2); }
+.turno__intervalo { font-size: var(--fs-sm); color: var(--texto-2); }
+.turno-form { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) 0; }
+.calculado {
+  margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: var(--fw-regular);
+  background: color-mix(in srgb, var(--so-verde) 18%, var(--card)); color: var(--ok);
+}
+input[readonly] { background: color-mix(in srgb, var(--bg) 70%, var(--card)); color: var(--texto-2); }
+
+.linha { display: flex; flex-direction: column; gap: 4px; }
+.linha__trilho { position: relative; height: 12px; border-radius: 999px; background: var(--borda); overflow: hidden; }
+.linha__trabalho { position: absolute; top: 0; bottom: 0; background: var(--so-verde); }
+.linha__pausa { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--so-verde) 30%, var(--card)); }
+.linha__horas { display: flex; justify-content: space-between; font-size: 11px; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+
+/* ---------- setores como etiquetas */
+.etiquetas { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.etiqueta {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-2) 0 var(--sp-3);
+  border: 1px solid var(--borda); border-radius: 999px; background: var(--card); font-weight: var(--fw-bold); color: var(--so-institucional);
+}
+.etiqueta button.link { min-height: 36px; padding: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--texto-2); }
+.etiqueta--fora { opacity: .6; text-decoration: line-through; }
+
+/* ---------- feriados: ano, sugestões e calendário por mês */
+.ano { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.ano strong { font-size: var(--fs-lg); color: var(--so-institucional); font-variant-numeric: tabular-nums; }
+.sugestoes {
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
+  border: 1px dashed color-mix(in srgb, var(--so-verde) 60%, var(--borda)); border-radius: var(--r-btn);
+  background: color-mix(in srgb, var(--so-verde) 6%, var(--card));
+}
+.sugestoes p { display: flex; flex-direction: column; font-size: var(--fs-sm); }
+.sugestoes small { color: var(--texto-2); }
+.sugestoes__lista { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.sugestao { min-height: 40px; padding: 0 var(--sp-3); border-radius: 999px; border-width: 1px; font-size: var(--fs-sm); }
+.sugestao small { font-weight: var(--fw-regular); color: var(--texto-2); margin-left: 4px; }
+.calendario { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.calendario__mes h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); color: var(--texto-2); text-transform: uppercase; letter-spacing: .06em; }
+.feriado {
+  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda);
+}
+.calendario__mes li:last-child { border-bottom: 0; }
+.feriado--fora .feriado__nome strong { text-decoration: line-through; color: var(--texto-3); }
+.feriado__data {
+  flex: none; width: 48px; height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--so-verde) 14%, var(--card)); color: var(--so-institucional);
+}
+.feriado--fora .feriado__data { background: var(--bg); color: var(--texto-3); }
+.feriado__data strong { font-size: var(--fs-lg); line-height: 1; font-variant-numeric: tabular-nums; }
+.feriado__data small { font-size: var(--fs-xs); }
+.feriado__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.feriado__nome strong { color: var(--so-institucional); font-size: var(--fs-md); }
+.feriado__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); background: var(--bg); color: var(--texto-2); }
+.tag--auto { background: color-mix(in srgb, var(--so-verde) 18%, var(--card)); color: var(--ok); }
+.tag--fora { background: var(--alerta-bg); color: var(--alerta); }
+.tag--lei { flex: none; align-self: center; }
+.feriado__acoes { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.feriado__acoes button.link { min-height: 32px; font-size: var(--fs-xs); }
+
+@media (min-width: 720px) {
+  .painel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .painel__item--largo { grid-column: auto; }
+  .painel__item:not(.painel__item--largo) { flex-direction: row; align-items: center; }
+  .turnos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calendario { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -593,6 +593,34 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    **entrega 1** base visual, menu lateral no computador e Configuração (**concluída**, ver "Novo visual: entrega 1") →
    entrega 2 Escalas e Equipe → entrega 3 estoque, recebimento, perdas, devoluções, ponto e contabilidade.
 
+## Turnos e calendário refeitos, com feriados automáticos (2026-12-17)
+
+Pedido do dono: a tela ESC-01 estava "muito misturada"; queria visual mais moderno, feriados gerados sozinhos e menos digitação.
+- **Feriados automáticos:** os 9 nacionais de data fixa aparecem sozinhos em qualquer ano, sem gravar nada (gerados pela regra na
+  leitura). Paixão, Corpus Christi e Carnaval dependem de lei municipal/estadual ou são ponto facultativo: aparecem como **sugestões**
+  com a data do ano calculada pela Páscoa (algoritmo de Meeus) e entram com um toque, repetindo todo ano. Feriado da cidade ou do
+  estado é cadastrado uma vez com "Repetir todo ano". Feriados estaduais por UF **não** foram pré-cadastrados (evita inventar dados).
+- **Nacional é lei:** não se dispensa nem para de repetir (409). Um feriado gravado e inativo no mesmo dia não esconde o nacional;
+  o nacional gravado pelo antigo botão "Carregar nacionais", ao ser removido, volta a ser gerado. Assim ninguém dribla o bloqueio de
+  trabalho em feriado sem convenção (Lei 10.101/2000, art. 6º-A). Os da loja podem ser dispensados só no ano ("Não vale em 2026").
+- Escala e espelho de ponto usam os feriados efetivos e ativos (`active_holiday_names`), não só os gravados.
+- Migração `0022`: colunas `rule` e `is_active` em `wf_holidays` (só acrescenta; nada é apagado ou transformado).
+- **Tela nova:** painel de números (turnos, setores, feriados do ano, próximo feriado), seletor de partes (Turnos, Setores, Cobertura,
+  Feriados, Saída antecipada), cartões de turno com barra de 24 h (trabalho e intervalo), feriados agrupados por mês, abas do módulo
+  em barra com sublinhado. No novo turno, escolhida a entrada e a jornada, o sistema calcula a saída, o intervalo e o início do
+  intervalo e gera o código (ex.: Abertura às 06:00 → A600); avisa se já existe turno igual. "Outro horário" libera a digitação.
+
+### Verificado por execução
+- `pytest -q`: 405 passaram, 16 ignorados (PostgreSQL); `ruff check .` limpo; `alembic upgrade head` + `check` + downgrade/upgrade.
+- `npm test` 97 + 2 novos (código do turno); `npm run build` com checagem de tipos.
+- Quebrados de propósito e restaurados: dispensar nacional (teste falhou) e feriado inativo escondendo o nacional (teste falhou).
+- No navegador local (390 px e 1280 px): criar turno com cálculo automático, aceitar sugestão, cadastrar feriado da cidade,
+  "Não vale em 2026" e "Voltar a valer".
+
+### NÃO verificado
+- Em produção, com os dados do Cristal: feriados já gravados pelo antigo botão aparecem como "nacional" sem a etiqueta "Automático".
+- Feriados estaduais do Pará e o aniversário de Marabá precisam ser cadastrados pela loja (uma vez, com "Repetir todo ano").
+
 ## Correções do cadastro da loja no Cristal (2026-12-17)
 
 Relato do dono: ao salvar o endereço da loja aparecia "Dados inválidos.", e o botão "Usar minha localização atual" não fazia nada.

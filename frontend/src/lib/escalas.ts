@@ -18,7 +18,12 @@ export interface Turno {
   worked_minutes: number; crosses_midnight: boolean; problems: Problema[];
 }
 export interface ConferenciaTurno { span_minutes: number; worked_minutes: number; crosses_midnight: boolean; problems: Problema[] }
-export interface Feriado { id: string; store_id: string; day: string; name: string; scope: string }
+/** Feriado do ano: gravado (id) ou gerado sozinho pela regra (automatic, sem id). */
+export interface Feriado {
+  id: string | null; store_id: string; day: string; name: string; scope: string;
+  rule: string | null; is_active: boolean; automatic: boolean; by_law: boolean;
+}
+export interface SugestaoFeriado { rule: string; name: string; scope: string; day: string }
 export interface Regra {
   id: string | null; key: string; label: string; kind: "minutes" | "count" | "bool" | string;
   value: number | boolean; default: number | boolean; origin: string; reference: string; severity: string;

@@ -92,9 +92,9 @@ export function AbasEscalas({ atual }: { atual: "escalas" | "hoje" | "ocorrencia
     { id: "regras", to: "/escalas/regras", label: "Regras" },
   ];
   return (
-    <nav className="chips" aria-label="Escalas">
+    <nav className="abas-modulo" aria-label="Escalas">
       {abas.map((a) => (
-        <Link key={a.id} to={a.to} className="chip" aria-current={a.id === atual ? "page" : undefined}>{a.label}</Link>
+        <Link key={a.id} to={a.to} className="abas-modulo__aba" aria-current={a.id === atual ? "page" : undefined}>{a.label}</Link>
       ))}
     </nav>
   );

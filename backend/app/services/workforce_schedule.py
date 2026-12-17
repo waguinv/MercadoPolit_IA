@@ -29,7 +29,6 @@ from app.models.workforce import (
     WfEmployee,
     WfEmployeeSkill,
     WfHistoryDay,
-    WfHoliday,
     WfSchedule,
     WfScheduleRevision,
     WfSector,
@@ -366,14 +365,7 @@ def context(db: Session, s: WfSchedule) -> Ctx:
             .order_by(WfShiftTemplate.start_minute, WfShiftTemplate.code)
         )
     )
-    holidays = {
-        h.day: h.name
-        for h in db.scalars(
-            select(WfHoliday).where(
-                WfHoliday.store_id == s.store_id, WfHoliday.day >= s.starts_on, WfHoliday.day <= s.ends_on
-            )
-        )
-    }
+    holidays = base.active_holiday_names(db, s.store_id, s.starts_on, s.ends_on)
     limits = {
         x.day: (x.latest_end_minute, x.reason)
         for x in db.scalars(

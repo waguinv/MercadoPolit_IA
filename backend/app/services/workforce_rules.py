@@ -7,7 +7,7 @@ Durações em minutos inteiros.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 OBRIGATORIA = "obrigatoria"
@@ -350,3 +350,52 @@ NATIONAL_FIXED = (
 
 def national_holidays(year: int) -> list[tuple[date, str]]:
     return [(date(year, m, d), nome) for m, d, nome in NATIONAL_FIXED]
+
+
+def easter(year: int) -> date:
+    """Domingo de Páscoa (calendário gregoriano, algoritmo de Meeus/Jones/Butcher)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    m_ = (32 + 2 * e + 2 * i - h - k) % 7
+    n = (a + 11 * h + 22 * m_) // 451
+    mes = (h + m_ - 7 * n + 114) // 31
+    dia = (h + m_ - 7 * n + 114) % 31 + 1
+    return date(year, mes, dia)
+
+
+def holiday_rule_day(rule: str, year: int) -> date | None:
+    """Data de uma regra de repetição no ano: "fixa:MM-DD" ou "pascoa:±N". Regra inválida = None."""
+    try:
+        tipo, valor = rule.split(":", 1)
+        if tipo == "fixa":
+            mes, dia = valor.split("-")
+            return date(year, int(mes), int(dia))
+        if tipo == "pascoa":
+            return easter(year) + timedelta(days=int(valor))
+    except (ValueError, TypeError):
+        return None
+    return None
+
+
+def fixed_rule(day: date) -> str:
+    return f"fixa:{day.month:02d}-{day.day:02d}"
+
+
+# Entram sozinhos em todo ano, sem ninguém digitar: os nacionais de data fixa.
+DEFAULT_HOLIDAY_RULES: tuple[tuple[str, str, str], ...] = tuple(
+    (f"fixa:{m:02d}-{d:02d}", nome, "nacional") for m, d, nome in NATIONAL_FIXED
+)
+
+# Dependem de lei municipal ou estadual (Lei 9.093/1995) ou são ponto facultativo:
+# a loja confirma com um toque,
+# e daí em diante repetem sozinhos, com a data móvel recalculada a cada ano.
+SUGGESTED_HOLIDAY_RULES: tuple[tuple[str, str, str], ...] = (
+    ("pascoa:-2", "Sexta-feira da Paixão", "municipal"),
+    ("pascoa:+60", "Corpus Christi", "municipal"),
+    ("pascoa:-48", "Carnaval (segunda-feira)", "outro"),
+    ("pascoa:-47", "Carnaval (terça-feira)", "outro"),
+)

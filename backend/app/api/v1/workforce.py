@@ -155,6 +155,38 @@ def load_national(store_id: UUID, body: sc.NationalLoad, db: DbSession, actor: W
     return _run(svc.load_national, db, actor, store_id, body.year)
 
 
+@router.get("/stores/{store_id}/workforce/holidays/suggestions", response_model=list[sc.HolidaySuggestion])
+def holiday_suggestions(
+    store_id: UUID, db: DbSession, user: Reader, year: Annotated[int, Query(ge=2020, le=2100)]
+):
+    return _run(svc.holiday_suggestions, db, user, store_id, year)
+
+
+@router.post(
+    "/stores/{store_id}/workforce/holidays/suggestions", response_model=sc.HolidayOut, status_code=201
+)
+def add_suggested_holiday(
+    store_id: UUID, body: sc.HolidaySuggestionAdd, db: DbSession, actor: Writer,
+    year: Annotated[int, Query(ge=2020, le=2100)],
+):
+    return _run(svc.add_suggested_holiday, db, actor, store_id, body.rule, year)
+
+
+@router.post("/stores/{store_id}/workforce/holidays/dismiss", response_model=sc.HolidayOut, status_code=201)
+def dismiss_holiday(store_id: UUID, body: sc.HolidayDismiss, db: DbSession, actor: Writer):
+    return _run(svc.dismiss_holiday, db, actor, store_id, body)
+
+
+@router.post("/workforce/holidays/{holiday_id}/restore", response_model=sc.HolidayOut)
+def restore_holiday(holiday_id: UUID, db: DbSession, actor: Writer):
+    return _run(svc.set_holiday_active, db, actor, holiday_id, True)
+
+
+@router.post("/workforce/holidays/{holiday_id}/stop-repeat", status_code=204)
+def stop_repeating(holiday_id: UUID, db: DbSession, actor: Writer):
+    _run(svc.stop_repeating, db, actor, holiday_id)
+
+
 @router.delete("/workforce/holidays/{holiday_id}", status_code=204)
 def delete_holiday(holiday_id: UUID, db: DbSession, actor: Writer):
     _run(svc.delete_holiday, db, actor, holiday_id)

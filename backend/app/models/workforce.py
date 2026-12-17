@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -112,6 +113,10 @@ class WfHoliday(IdMixin, TimestampMixin, Base):
     day: Mapped[date] = mapped_column(Date)
     name: Mapped[str] = mapped_column(String(100))
     scope: Mapped[str] = mapped_column(String(20))  # nacional | estadual | municipal | outro
+    # Repetição: "fixa:MM-DD" ou "pascoa:±N". Nulo = só neste ano.
+    rule: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Falso = a loja dispensou este feriado neste ano (não volta a ser gerado sozinho).
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class WfRule(IdMixin, TimestampMixin, Base):

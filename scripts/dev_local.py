@@ -96,4 +96,4 @@ def seed() -> None:
 subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
 seed()
 # No mesmo processo: no Windows, os.execv criaria um processo solto que não para com o script.
-uvicorn.run("app.main:app", port=8010)
+uvicorn.run("app.main:app", port=int(os.environ.get("MP_DEV_PORT", "8010")))

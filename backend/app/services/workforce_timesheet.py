@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.models.organization import Store
 from app.models.user import User
-from app.models.workforce import WfAdjustmentRequest, WfEmployee, WfHoliday, WfMonthClosing
+from app.models.workforce import WfAdjustmentRequest, WfEmployee, WfMonthClosing
 from app.schemas import workforce as sc
 from app.services import workforce as base
 from app.services import workforce_attendance as att
@@ -61,14 +61,7 @@ def _sobrepoe(a: int, b: int, faixas: tuple[tuple[int, int], ...]) -> int:
 
 
 def _feriados(db: Session, store_id: UUID, ini: date, fim: date) -> dict[date, str]:
-    return {
-        h.day: h.name
-        for h in db.scalars(
-            select(WfHoliday).where(
-                WfHoliday.store_id == store_id, WfHoliday.day >= ini, WfHoliday.day <= fim
-            )
-        )
-    }
+    return base.active_holiday_names(db, store_id, ini, fim)
 
 
 @dataclass

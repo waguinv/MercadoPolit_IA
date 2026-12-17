@@ -52,6 +52,9 @@ const ICONS = {
   loja: "M4 9l2-5h12l2 5M4 9h16v3a2.7 2.7 0 01-5.3 0 2.7 2.7 0 01-5.4 0A2.7 2.7 0 014 12zM5 14v7h14v-7M10 21v-4h4v4",
   usuarios: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 010 7.5M18 15c2.5.5 4 2.5 4 6",
   escalas: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2",
+  relogio: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2",
+  bandeira: "M5 21V4M5 4h12l-2.5 4L17 12H5",
+  cobertura: "M3 12h4l3-7 4 14 3-7h4",
   cadeado: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2",
   contabilidade: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8M9 9h2",
 } as const;
@@ -216,6 +219,9 @@ const ROTULO_ESTADO: Record<EstadoPasso, { texto: string; tom: string }> = {
 };
 
 /** Seção que abre e fecha: a tela mostra primeiro um resumo de cada assunto, e a pessoa abre só o que precisa. */
+/** Dentro deste contexto, a Secao fica sempre aberta, sem abrir e fechar (telas divididas em partes por abas). */
+export const SecaoPlanaContext = createContext(false);
+
 export function Secao({ marca, titulo, resumo, aberta, id, estado, children }: {
   marca: IconName | number; titulo: string; resumo?: ReactNode; aberta?: boolean;
   /** Com `id` e `estado`, a seção entra no progresso de `Passos` e mostra o selo Pronto/Falta/Opcional. */
@@ -225,20 +231,32 @@ export function Secao({ marca, titulo, resumo, aberta, id, estado, children }: {
   useEffect(() => {
     if (registrar && id && estado) registrar({ id, titulo, estado });
   }, [registrar, id, titulo, estado]);
+  const plana = useContext(SecaoPlanaContext);
   const pronto = estado === "pronto";
+  const cabeca = (
+    <>
+      <span className="secao__marca" aria-hidden>
+        {pronto ? <Icon name="ok" size={22} /> : typeof marca === "number" ? marca : <Icon name={marca} size={22} />}
+      </span>
+      <span className="grow secao__texto">
+        <strong>{titulo}</strong>
+        {resumo && <span className="secao__resumo">{resumo}</span>}
+      </span>
+      {estado && <span className={`badge ${ROTULO_ESTADO[estado].tom}`}>{ROTULO_ESTADO[estado].texto}</span>}
+      {!plana && <span className="secao__seta" aria-hidden><Icon name="seta" size={20} /></span>}
+    </>
+  );
+  if (plana) {
+    return (
+      <section className={`card secao secao--plana${pronto ? " secao--pronta" : ""}`} id={id}>
+        <div className="secao__cabeca">{cabeca}</div>
+        <div className="secao__corpo">{children}</div>
+      </section>
+    );
+  }
   return (
     <details className={`card secao${pronto ? " secao--pronta" : ""}`} open={aberta} id={id}>
-      <summary>
-        <span className="secao__marca" aria-hidden>
-          {pronto ? <Icon name="ok" size={22} /> : typeof marca === "number" ? marca : <Icon name={marca} size={22} />}
-        </span>
-        <span className="grow secao__texto">
-          <strong>{titulo}</strong>
-          {resumo && <span className="secao__resumo">{resumo}</span>}
-        </span>
-        {estado && <span className={`badge ${ROTULO_ESTADO[estado].tom}`}>{ROTULO_ESTADO[estado].texto}</span>}
-        <span className="secao__seta" aria-hidden><Icon name="seta" size={20} /></span>
-      </summary>
+      <summary>{cabeca}</summary>
       <div className="secao__corpo">{children}</div>
     </details>
   );

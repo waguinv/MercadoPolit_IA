@@ -560,57 +560,149 @@ def update_shift(db: Session, actor: User, shift_id: UUID, data: sc.ShiftUpdate)
 # ---------- feriados ----------
 
 
-def list_holidays(db: Session, user: User, store_id: UUID, year: int | None) -> list[WfHoliday]:
-    store = get_accessible_store(db, user, store_id)
-    q = select(WfHoliday).where(WfHoliday.store_id == store.id)
-    if year is not None:
-        q = q.where(WfHoliday.day >= date(year, 1, 1), WfHoliday.day <= date(year, 12, 31))
-    return list(db.scalars(q.order_by(WfHoliday.day)))
+_DEFAULT_RULES = {r for r, _n, _s in wr.DEFAULT_HOLIDAY_RULES}
+_SUGGESTED = {r: (n, sc_) for r, n, sc_ in wr.SUGGESTED_HOLIDAY_RULES}
 
 
-def create_holiday(db: Session, actor: User, store_id: UUID, data: sc.HolidayCreate) -> WfHoliday:
-    store = get_accessible_store(db, actor, store_id)
-    h = WfHoliday(
-        organization_id=store.organization_id,
-        store_id=store.id,
-        day=data.day,
-        name=data.name,
-        scope=data.scope,
+def _holiday_out(h: WfHoliday) -> sc.HolidayOut:
+    return sc.HolidayOut(
+        id=h.id, store_id=h.store_id, day=h.day, name=h.name, scope=h.scope, rule=h.rule,
+        is_active=h.is_active, automatic=False, by_law=h.rule in _DEFAULT_RULES,
     )
+
+
+def _desired_rules(db: Session, store_id: UUID) -> dict[str, tuple[str, str]]:
+    """Regras que geram feriado todo ano: as da lei e as que a loja pediu para repetir."""
+    regras = {r: (n, s_) for r, n, s_ in wr.DEFAULT_HOLIDAY_RULES}
+    for h in db.scalars(
+        select(WfHoliday)
+        .where(WfHoliday.store_id == store_id, WfHoliday.rule.is_not(None))
+        .order_by(WfHoliday.day)
+    ):
+        regras.setdefault(h.rule, (h.name, h.scope))
+    return regras
+
+
+def effective_holidays(db: Session, store_id: UUID, ini: date, fim: date) -> list[sc.HolidayOut]:
+    """Feriados do período, gravados ou gerados pelas regras, sem gravar nada.
+
+    Gerado só entra se não houver feriado gravado no mesmo dia (gravado e inativo = dispensado pela loja).
+    Nacional é lei: só um feriado gravado *ativo* no mesmo dia o substitui; nada o desliga.
+    """
+    gravados = list(
+        db.scalars(
+            select(WfHoliday)
+            .where(WfHoliday.store_id == store_id, WfHoliday.day >= ini, WfHoliday.day <= fim)
+            .order_by(WfHoliday.day)
+        )
+    )
+    dias = {h.day for h in gravados}
+    dias_ativos = {h.day for h in gravados if h.is_active}
+    saida = [_holiday_out(h) for h in gravados]
+    for ano in range(ini.year, fim.year + 1):
+        for regra, (nome, abrangencia) in _desired_rules(db, store_id).items():
+            dia = wr.holiday_rule_day(regra, ano)
+            lei = regra in _DEFAULT_RULES
+            if dia is None or not (ini <= dia <= fim) or dia in (dias_ativos if lei else dias):
+                continue
+            dias.add(dia)
+            saida.append(
+                sc.HolidayOut(
+                    id=None, store_id=store_id, day=dia, name=nome, scope=abrangencia, rule=regra,
+                    is_active=True, automatic=True, by_law=lei,
+                )
+            )
+    return sorted(saida, key=lambda h: h.day)
+
+
+def active_holiday_names(db: Session, store_id: UUID, ini: date, fim: date) -> dict[date, str]:
+    """Feriados que valem para a escala e o ponto (os dispensados ficam de fora)."""
+    return {h.day: h.name for h in effective_holidays(db, store_id, ini, fim) if h.is_active}
+
+
+def list_holidays(db: Session, user: User, store_id: UUID, year: int | None) -> list[sc.HolidayOut]:
+    store = get_accessible_store(db, user, store_id)
+    if year is None:
+        return [_holiday_out(h) for h in db.scalars(
+            select(WfHoliday).where(WfHoliday.store_id == store.id).order_by(WfHoliday.day))]
+    return effective_holidays(db, store.id, date(year, 1, 1), date(year, 12, 31))
+
+
+def load_national(db: Session, actor: User, store_id: UUID, year: int) -> list[sc.HolidayOut]:
+    """Antigo botão "Carregar nacionais": agora entram sozinhos; mantido para clientes antigos."""
+    return list_holidays(db, actor, store_id, year)
+
+
+def holiday_suggestions(db: Session, user: User, store_id: UUID, year: int) -> list[sc.HolidaySuggestion]:
+    store = get_accessible_store(db, user, store_id)
+    ja = _desired_rules(db, store.id)
+    saida = []
+    for regra, (nome, abrangencia) in _SUGGESTED.items():
+        dia = wr.holiday_rule_day(regra, year)
+        if regra not in ja and dia is not None:
+            saida.append(sc.HolidaySuggestion(rule=regra, name=nome, scope=abrangencia, day=dia))
+    return sorted(saida, key=lambda x: x.day)
+
+
+def _gravar_feriado(db: Session, store: Store, dia: date, nome: str, abrangencia: str, regra: str | None,
+                    ativo: bool = True) -> WfHoliday:
+    h = WfHoliday(organization_id=store.organization_id, store_id=store.id, day=dia, name=nome,
+                  scope=abrangencia, rule=regra, is_active=ativo)
     db.add(h)
     try:
         db.flush()
     except IntegrityError as exc:
         db.rollback()
         raise ConflictError("Já existe feriado nesta data.") from exc
-    _audit(db, actor, "wf.holiday.created", "wf_holiday", h.id, day=data.day.isoformat())
-    db.commit()
     return h
 
 
-def load_national(db: Session, actor: User, store_id: UUID, year: int) -> list[WfHoliday]:
-    """Carrega os feriados nacionais de data fixa do ano. Idempotente: data já cadastrada fica como está."""
+def create_holiday(db: Session, actor: User, store_id: UUID, data: sc.HolidayCreate) -> sc.HolidayOut:
     store = get_accessible_store(db, actor, store_id)
-    existentes = {h.day for h in list_holidays(db, actor, store.id, year)}
-    novos = 0
-    for dia, nome in wr.national_holidays(year):
-        if dia not in existentes:
-            db.add(
-                WfHoliday(
-                    organization_id=store.organization_id,
-                    store_id=store.id,
-                    day=dia,
-                    name=nome,
-                    scope="nacional",
-                )
-            )
-            novos += 1
-    _audit(db, actor, "wf.holiday.national_loaded", "store", store.id, year=year, created=novos)
+    regra = wr.fixed_rule(data.day) if data.repeat else None
+    h = _gravar_feriado(db, store, data.day, data.name, data.scope, regra)
+    _audit(db, actor, "wf.holiday.created", "wf_holiday", h.id, day=data.day.isoformat(), rule=regra)
     db.commit()
-    return list_holidays(db, actor, store.id, year)
+    return _holiday_out(h)
 
 
-def delete_holiday(db: Session, actor: User, holiday_id: UUID) -> None:
+def add_suggested_holiday(db: Session, actor: User, store_id: UUID, rule: str, year: int) -> sc.HolidayOut:
+    """Aceita uma sugestão: grava no ano mostrado; nos outros anos, a regra gera sozinha."""
+    store = get_accessible_store(db, actor, store_id)
+    if rule not in _SUGGESTED:
+        raise ConflictError("Sugestão desconhecida.")
+    nome, abrangencia = _SUGGESTED[rule]
+    dia = wr.holiday_rule_day(rule, year)
+    assert dia is not None
+    h = _gravar_feriado(db, store, dia, nome, abrangencia, rule)
+    _audit(db, actor, "wf.holiday.created", "wf_holiday", h.id, day=dia.isoformat(), rule=rule)
+    db.commit()
+    return _holiday_out(h)
+
+
+def dismiss_holiday(db: Session, actor: User, store_id: UUID, data: sc.HolidayDismiss) -> sc.HolidayOut:
+    """Dispensa só neste ano um feriado que a loja escolheu repetir. Nacional é lei: não se dispensa."""
+    store = get_accessible_store(db, actor, store_id)
+    if data.rule in _DEFAULT_RULES:
+        raise ConflictError("Feriado nacional é lei e vale todo ano: não dá para dispensar.")
+    regras = _desired_rules(db, store.id)
+    if data.rule not in regras:
+        raise NotFoundError("Feriado não encontrado.")
+    nome, abrangencia = regras[data.rule]
+    dia = wr.holiday_rule_day(data.rule, data.year)
+    assert dia is not None
+    h = db.scalar(select(WfHoliday).where(WfHoliday.store_id == store.id, WfHoliday.day == dia,
+                                          WfHoliday.rule == data.rule))
+    if h is not None:
+        h.is_active = False
+    else:
+        h = _gravar_feriado(db, store, dia, nome, abrangencia, data.rule, ativo=False)
+    _audit(db, actor, "wf.holiday.dismissed", "wf_holiday", h.id, day=dia.isoformat(), rule=data.rule)
+    db.commit()
+    return _holiday_out(h)
+
+
+def _feriado_da_org(db: Session, actor: User, holiday_id: UUID) -> WfHoliday:
     h = db.scalar(
         select(WfHoliday).where(
             WfHoliday.id == holiday_id, WfHoliday.organization_id == actor.organization_id
@@ -618,8 +710,43 @@ def delete_holiday(db: Session, actor: User, holiday_id: UUID) -> None:
     )
     if h is None or (actor.store_id is not None and h.store_id != actor.store_id):
         raise NotFoundError("Feriado não encontrado.")
-    _audit(db, actor, "wf.holiday.deleted", "wf_holiday", h.id, day=h.day.isoformat())
-    db.delete(h)
+    return h
+
+
+def set_holiday_active(db: Session, actor: User, holiday_id: UUID, active: bool) -> sc.HolidayOut:
+    h = _feriado_da_org(db, actor, holiday_id)
+    h.is_active = active
+    _audit(db, actor, "wf.holiday.updated", "wf_holiday", h.id, day=h.day.isoformat(), is_active=active)
+    db.commit()
+    return _holiday_out(h)
+
+
+def stop_repeating(db: Session, actor: User, holiday_id: UUID) -> None:
+    """Para de repetir um feriado da loja nos próximos anos. Os da lei não param: só se dispensa no ano."""
+    h = _feriado_da_org(db, actor, holiday_id)
+    if h.rule is None:
+        return
+    if h.rule in _DEFAULT_RULES:
+        raise ConflictError("Feriado nacional repete todo ano por lei: dispense só no ano em que abrir.")
+    regra = h.rule
+    for x in db.scalars(select(WfHoliday).where(WfHoliday.store_id == h.store_id, WfHoliday.rule == regra)):
+        x.rule = None
+    _audit(db, actor, "wf.holiday.stop_repeat", "wf_holiday", h.id, rule=regra)
+    db.commit()
+
+
+def delete_holiday(db: Session, actor: User, holiday_id: UUID) -> None:
+    """Feriado da loja que repete vira dispensado no ano (senão a regra o geraria de novo); avulso é apagado.
+
+    Nacional gravado (pelo antigo botão) é apagado, e a regra o gera de novo: nacional não se desliga.
+    """
+    h = _feriado_da_org(db, actor, holiday_id)
+    if h.rule is not None and h.rule not in _DEFAULT_RULES:
+        h.is_active = False
+        _audit(db, actor, "wf.holiday.dismissed", "wf_holiday", h.id, day=h.day.isoformat())
+    else:
+        _audit(db, actor, "wf.holiday.deleted", "wf_holiday", h.id, day=h.day.isoformat())
+        db.delete(h)
     db.commit()
 
 

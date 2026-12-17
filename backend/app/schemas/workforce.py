@@ -169,16 +169,40 @@ class HolidayCreate(BaseModel):
     day: date
     name: Annotated[str, Field(min_length=1, max_length=100)]
     scope: Literal["nacional", "estadual", "municipal", "outro"]
+    # Repetir todo ano na mesma data (feriado da cidade ou do estado): cadastra uma vez só.
+    repeat: bool = False
     _s = field_validator("name")(_strip)
 
 
+class HolidaySuggestionAdd(BaseModel):
+    """Aceitar uma sugestão (Paixão, Corpus Christi, Carnaval): vale todo ano, com a data recalculada."""
+    rule: Annotated[str, Field(max_length=20)]
+
+
 class HolidayOut(BaseModel):
-    model_config = {"from_attributes": True}
-    id: UUID
+    """Feriado do ano: gravado (id) ou gerado pela regra (automatic, sem id)."""
+    id: UUID | None
     store_id: UUID
     day: date
     name: str
     scope: str
+    rule: str | None
+    is_active: bool
+    automatic: bool
+    # Padrão da lei: volta todo ano e não dá para parar de repetir.
+    by_law: bool
+
+
+class HolidayDismiss(BaseModel):
+    rule: Annotated[str, Field(max_length=20)]
+    year: Annotated[int, Field(ge=2020, le=2100)]
+
+
+class HolidaySuggestion(BaseModel):
+    rule: str
+    name: str
+    scope: str
+    day: date
 
 
 class NationalLoad(BaseModel):
