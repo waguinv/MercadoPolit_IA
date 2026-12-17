@@ -80,6 +80,16 @@ sudo crontab -e
 Os backups ficam em `/var/backups/mercadopilot` por 14 dias. **Ainda no mesmo servidor:** copie para fora, senão não protegem contra a perda da máquina.
 Guarde também o `.env.producao` em local seguro, fora do servidor.
 
+## Liberar a localização no navegador (uma vez, 2026-12-17)
+Até a versão de 2026-12-17, o cabeçalho de segurança bloqueava a localização (`geolocation=()`): o botão "Usar minha localização
+atual" e a marcação de ponto pelo celular não funcionavam. A atualização automática **não** troca esse arquivo do nginx. Rode uma vez,
+no terminal do servidor:
+```bash
+sudo sed -i 's/geolocation=()/geolocation=(self)/' /etc/nginx/snippets/gestor-seguranca.conf && sudo nginx -t && sudo systemctl reload nginx
+```
+Só muda o arquivo do MercadoPilot; o `nginx -t` confere todos os sites antes de recarregar. Conferir: `curl -sI https://gestor.sysordemsistemas.com.br/ | grep -i permissions`
+deve mostrar `geolocation=(self)`.
+
 ## Atualizar
 ```bash
 cd /opt/mercadopilot && sudo git pull --ff-only && sudo infra/deploy/implantar.sh

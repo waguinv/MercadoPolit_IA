@@ -125,6 +125,17 @@ class StoreUpdate(BaseModel):
             raise ValueError("CEP inválido.")
         return d
 
+    @field_validator("latitude", "longitude", mode="before")
+    @classmethod
+    def _coordenada(cls, v: object) -> object:
+        # Coordenada colada do mapa vem com 15 casas; 6 casas já dão precisão de ~10 cm.
+        if v is None or isinstance(v, bool):
+            return v
+        try:
+            return round(Decimal(str(v).strip().replace(",", ".")), 6)
+        except (ArithmeticError, ValueError):
+            return v
+
     @field_validator("street", "district", "city")
     @classmethod
     def _txt(cls, v: str | None) -> str | None:

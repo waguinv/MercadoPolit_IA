@@ -4,6 +4,14 @@ import { ErrorBox } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import type { Store } from "../../lib/types";
 
+/** Coordenada colada do mapa vem com 15 casas; o servidor guarda 6 (precisão de cerca de 10 cm). */
+function coordenada(texto: string): number | string | null {
+  if (texto.trim() === "") return null;
+  const n = Number(texto.trim().replace(",", "."));
+  // Texto que não é número segue como está, para o servidor recusar com aviso, em vez de virar campo vazio.
+  return Number.isFinite(n) ? Number(n.toFixed(6)) : texto;
+}
+
 interface Candidato { latitude: number; longitude: number; label: string }
 
 /** Cadastro da empresa no ERP (GET /stores/{id}/erp-data): só leitura, nada é gravado sem Salvar. */
@@ -74,8 +82,8 @@ export function EnderecoLoja({ store, onChanged }: { store: Store; onChanged: ()
     method: "PATCH",
     body: {
       name: f.name, cnpj: f.cnpj, street: f.street, district: f.district, city: f.city, state: f.state, postal_code: f.postal_code,
-      latitude: f.latitude === "" ? null : Number(f.latitude.replace(",", ".")),
-      longitude: f.longitude === "" ? null : Number(f.longitude.replace(",", ".")),
+      latitude: coordenada(f.latitude),
+      longitude: coordenada(f.longitude),
       clock_radius_m: Number(f.clock_radius_m),
     },
   });

@@ -302,6 +302,11 @@ def test_endereco_e_coordenadas_da_loja(client, world, db, monkeypatch):
     assert client.patch(url, json={"latitude": -5.37}, headers=h).status_code == 409
     ok = client.patch(url, json={"latitude": -5.37, "longitude": -49.11, "clock_radius_m": 200}, headers=h).json()
     assert ok["clock_radius_m"] == 200
+    # Coordenada colada do mapa, com 15 casas (caso do Cristal): é arredondada para 6, não recusada.
+    longa = client.patch(url, json={"latitude": -5.368484014695806, "longitude": -49.035091772350476}, headers=h)
+    assert longa.status_code == 200, longa.text
+    assert float(longa.json()["latitude"]) == -5.368484 and float(longa.json()["longitude"]) == -49.035092
+    assert client.patch(url, json={"latitude": "abc"}, headers=h).status_code == 422
     assert client.post(url + "/geocode", headers=auth(client, "manager@a.com")).status_code == 403
     ev = db.scalars(select(AuditEvent).where(AuditEvent.action == "store.updated")).all()
     assert all("Rua Teste" not in str(e.details) for e in ev)

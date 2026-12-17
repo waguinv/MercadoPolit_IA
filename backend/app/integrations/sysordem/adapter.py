@@ -199,13 +199,22 @@ class SysordemErpAdapter:
         if street and complemento:
             street = f"{street} - {complemento}"
         uf = (_text(e.get("uf")) or "").upper()
+
+        def _cidade(dados: dict) -> str | None:
+            # No Cristal, "municipio" chegou como código ("6028"), não como nome: código não serve de cidade.
+            for campo in ("nomeMunicipio", "cidade", "municipio"):
+                nome = _text(dados.get(campo))
+                if nome and not nome.replace(" ", "").isdigit():
+                    return nome[:100]
+            return None
+
         return ErpCompany(
             trade_name=_text(e.get("fantasia")),
             legal_name=_text(e.get("razaoSocial")),
             cnpj=_digits(e.get("cnpjCpf"), 14),
             street=street[:200] if street else None,
             district=(_text(e.get("bairro")) or "")[:100] or None,
-            city=(_text(e.get("municipio")) or "")[:100] or None,
+            city=_cidade(e),
             state=uf if len(uf) == 2 and uf.isalpha() else None,
             postal_code=_digits(e.get("cep"), 8),
             phone=_text(e.get("fone")),

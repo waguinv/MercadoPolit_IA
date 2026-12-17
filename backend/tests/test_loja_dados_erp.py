@@ -50,6 +50,14 @@ def test_adapter_descarta_valores_invalidos():
     assert c.cnpj is None and c.state is None and c.postal_code is None and c.street == "Rua das Flores"
 
 
+def test_municipio_em_codigo_nao_vira_cidade():
+    # No Cristal, o SysOrdem mandou "municipio": "6028" (código): a cidade fica para a pessoa digitar.
+    a, _ = adapter({**EMPRESA, "municipio": "6028"})
+    assert a.get_company().city is None
+    a, _ = adapter({**EMPRESA, "municipio": 6028, "nomeMunicipio": "Marabá"})
+    assert a.get_company().city == "Marabá"
+
+
 def test_admin_recebe_dados_e_nada_e_gravado(client, world, db):
     loja = world["store_a1"]
     r = client.get(f"/api/v1/stores/{loja.id}/erp-data", headers=auth(client, "admin@a.com"))

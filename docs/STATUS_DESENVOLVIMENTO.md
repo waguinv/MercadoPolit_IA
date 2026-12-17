@@ -593,6 +593,20 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    **entrega 1** base visual, menu lateral no computador e Configuração (**concluída**, ver "Novo visual: entrega 1") →
    entrega 2 Escalas e Equipe → entrega 3 estoque, recebimento, perdas, devoluções, ponto e contabilidade.
 
+## Correções do cadastro da loja no Cristal (2026-12-17)
+
+Relato do dono: ao salvar o endereço da loja aparecia "Dados inválidos.", e o botão "Usar minha localização atual" não fazia nada.
+- **Coordenada com muitas casas:** latitude e longitude coladas do mapa vinham com 15 casas, e o servidor só aceitava 6, recusando
+  com a mensagem genérica. Agora o servidor e a tela arredondam para 6 casas (cerca de 10 cm). Texto que não é número continua recusado.
+- **Cidade "6028":** no Cristal, o campo `municipio` de `GET /api/empresa/v1` veio como código, não como nome. Código não preenche
+  mais a cidade; usa `nomeMunicipio` ou `cidade` se vierem com texto. Sem isso, a pessoa digita a cidade.
+- **Localização bloqueada:** o cabeçalho `Permissions-Policy` do nginx tinha `geolocation=()`, que bloqueia a localização no app
+  inteiro, inclusive a **marcação de ponto pelo celular**. O arquivo do repositório passou a `geolocation=(self)`. No servidor, o dono
+  roda um comando uma vez (`docs/IMPLANTACAO.md`, "Liberar a localização no navegador"), porque a atualização automática não troca o nginx.
+- **Verificado:** testes novos (coordenada de 15 casas aceita e arredondada, texto recusado; município em código ignorado, nome usado),
+  cada um quebrado de propósito e pego; site no ar confirmado com `geolocation=()` antes da correção.
+- **NÃO verificado:** o comando no servidor e a localização no celular depois dele; se o SysOrdem manda o nome da cidade em outro campo.
+
 ## Novo visual: entrega 1 (2026-12-17)
 
 Pedido do dono: telas mais modernas e práticas, padrão único dos sistemas SysOrdem, também no computador; cadastro da loja
