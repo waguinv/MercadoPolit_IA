@@ -1,5 +1,5 @@
 """Módulo Escalas e Ponto, etapa 6.1. Dados fictícios: nenhum nome real."""
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -152,6 +152,26 @@ def test_transicao_6x1_para_5x2_encerra_o_vinculo_anterior_na_vespera(client, wf
         ("5x2", "2026-12-16", None), ("6x1", "2025-03-01", "2026-12-15")]
     assert client.post(url, json={**novo, "starts_on": "2026-12-01"}, headers=h).status_code == 409
     assert len(db.scalars(select(WfContract)).all()) == 2
+
+
+def test_vinculo_que_ainda_nao_comecou_e_corrigido_na_mesma_data(client, wf, db):
+    h = wf["h"]
+    futuro = (date.today().replace(day=1) + timedelta(days=70)).isoformat()
+    e = client.post(f"/api/v1/stores/{wf['sid']}/workforce/employees",
+                    json=_pessoa(wf, starts_on=futuro, regime="5x2", weekly_minutes=2640), headers=h).json()
+    url = f"/api/v1/workforce/employees/{e['id']}/contracts"
+    r = client.post(url, json={"starts_on": futuro, "regime": "5x2", "weekly_minutes": 2520,
+                               "daily_break_minutes": 60}, headers=h)
+    assert r.status_code == 201, r.text
+    assert [(c["starts_on"], c["weekly_minutes"], c["ends_on"]) for c in r.json()["contracts"]] == [(futuro, 2520, None)]
+    assert len(db.scalars(select(WfContract)).all()) == 1
+    assert db.scalar(select(AuditEvent).where(AuditEvent.action == "wf.contract.corrected")) is not None
+    # Vínculo que já começou não se corrige no lugar: a mudança vale a partir de uma data nova.
+    e2 = client.post(f"/api/v1/stores/{wf['sid']}/workforce/employees",
+                     json=_pessoa(wf, rid="req-00000002", nome="Outra Pessoa", starts_on="2025-03-01", regime="5x2", weekly_minutes=2640), headers=h).json()
+    url2 = f"/api/v1/workforce/employees/{e2['id']}/contracts"
+    assert client.post(url2, json={"starts_on": "2025-03-01", "regime": "5x2", "weekly_minutes": 2520,
+                                   "daily_break_minutes": 60}, headers=h).status_code == 409
 
 
 def test_desligamento_mantem_historico_e_tira_da_lista(client, wf):

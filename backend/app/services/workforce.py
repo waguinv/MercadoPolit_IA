@@ -347,13 +347,33 @@ def current_contract(contracts: list[WfContract], on: date) -> WfContract | None
 def add_contract(
     db: Session, actor: User, employee_id: UUID, data: sc.ContractData
 ) -> tuple[WfEmployee, list[wr.Problem]]:
-    """Novo vínculo (ex.: 6x1 → 5x2). Encerra o vínculo aberto na véspera; nunca sobrepõe vigências."""
+    """Novo vínculo (ex.: 6x1 → 5x2). Encerra o vínculo aberto na véspera; nunca sobrepõe vigências.
+
+    Mesma data de início de um vínculo aberto que ainda não começou = correção de cadastro: o vínculo é
+    corrigido no lugar (auditado com os valores antigos), pois nenhuma jornada dependeu dele ainda.
+    """
     emp = _employee(db, actor, employee_id)
     problems = _raise_blocking(
         check_contract(data, _values(effective_rules(db, actor, emp.store_id, data.starts_on)))
     )
     contracts = contracts_of(db, emp.id)
     latest = contracts[0] if contracts else None
+    loja = db.get(Store, emp.store_id)
+    if (
+        latest is not None and latest.ends_on is None and data.starts_on == latest.starts_on
+        and loja is not None and latest.starts_on > store_today(loja)
+    ):
+        antes = {"regime": latest.regime, "weekly_minutes": latest.weekly_minutes,
+                 "daily_break_minutes": latest.daily_break_minutes}
+        latest.regime = data.regime
+        latest.weekly_minutes = data.weekly_minutes
+        latest.daily_break_minutes = data.daily_break_minutes
+        latest.note = data.note
+        _audit(db, actor, "wf.contract.corrected", "wf_employee", emp.id,
+               starts_on=data.starts_on.isoformat(), before=antes, regime=data.regime,
+               weekly_minutes=data.weekly_minutes)
+        db.commit()
+        return emp, problems
     if latest is not None:
         if data.starts_on <= latest.starts_on:
             raise ConflictError(

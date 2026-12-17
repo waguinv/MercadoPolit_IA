@@ -593,6 +593,21 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    **entrega 1** base visual, menu lateral no computador e Configuração (**concluída**, ver "Novo visual: entrega 1") →
    entrega 2 Escalas e Equipe → entrega 3 estoque, recebimento, perdas, devoluções, ponto e contabilidade.
 
+## Correção de vínculo que ainda não começou (2026-12-17)
+
+No Cristal os 13 vínculos foram cadastrados com 44h e o dono decidiu 5x2 com **42h**. O sistema só aceitava vínculo novo com início
+depois do atual, e todos começam em 18/12: a primeira semana ficaria errada.
+- Agora, um vínculo aberto que **ainda não começou** (início depois de hoje, no fuso da loja) pode ser corrigido com a mesma data
+  de início: os valores são trocados no lugar e a auditoria (`wf.contract.corrected`) guarda os valores antigos. Vínculo que já
+  começou continua exigindo uma data nova (409), para não reescrever jornadas passadas.
+
+### Verificado por execução
+- Teste novo em `tests/test_workforce.py`; quebrado de propósito (permitir correção de vínculo já iniciado) e o teste falhou.
+- `ruff check .` limpo; `pytest -q` completo antes do push.
+
+### NÃO verificado
+- A troca dos 13 vínculos em produção é feita pela tela depois da implantação; conferida na lista da equipe.
+
 ## Turnos e calendário refeitos, com feriados automáticos (2026-12-17)
 
 Pedido do dono: a tela ESC-01 estava "muito misturada"; queria visual mais moderno, feriados gerados sozinhos e menos digitação.
