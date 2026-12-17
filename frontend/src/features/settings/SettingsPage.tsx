@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { Avatar, Badge, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
+import { Avatar, Badge, ErrorBox, Loaded, Passos, Secao, Shell, useLoad } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useUser } from "../../lib/auth";
 import { formatDate, ROLE, ROLE_AJUDA, STORE_TIMEZONES } from "../../lib/format";
-import type { ErpCheck, ErpConnection, ErpConnector, ErpLocation, Location, Role, Store, SyncResult, User } from "../../lib/types";
+import type { ErpCheck, ErpConnection, ErpConnector, ErpLocation, Location, Product, Role, Store, SyncResult, User } from "../../lib/types";
 
 import { ConsumptionSection } from "./ConsumptionSection";
 import { EnderecoLoja } from "./EnderecoLoja";
@@ -33,17 +33,18 @@ function useAction() {
 export function SettingsPage() {
   const erpLocations = useLoad(() => api<ErpLocation[]>("/erp/stock-locations").catch(() => null), []);
   return (
-    <Shell title="Configuração" subtitle="Só para o administrador" back="/" icon="configuracao"
-      help="Para começar, siga os passos na ordem. Toque em um passo para abrir.">
-      <ErpSection onChanged={erpLocations.reload} />
-      <CatalogSection />
-      <StoresSection erpLocations={erpLocations.data ?? null} />
-      <UsersSection />
-      <ConsumptionSection />
-      <Secao marca={6} titulo="Automação e IA" resumo="Assistente de IA e avisos automáticos pelo n8n (começam desligados)">
-        <p className="muted small">Ligue o assistente que explica a escala, defina o limite de gasto e crie a chave do n8n.</p>
-        <Link to="/configuracao/automacao">Abrir Automação e IA</Link>
-      </Secao>
+    <Shell title="Configuração" subtitle="Preparar a loja para usar o sistema" back="/" icon="configuracao">
+      <Passos>
+        <ErpSection onChanged={erpLocations.reload} />
+        <CatalogSection />
+        <StoresSection erpLocations={erpLocations.data ?? null} />
+        <UsersSection />
+        <ConsumptionSection />
+        <Secao marca={6} titulo="Automação e IA" resumo="Assistente de IA e avisos pelo Telegram" id="passo-automacao" estado="opcional">
+          <p className="muted small">Ligue o assistente que explica a escala, defina o limite de gasto e crie a chave do n8n.</p>
+          <Link to="/configuracao/automacao" className="botao fit">Abrir Automação e IA</Link>
+        </Secao>
+      </Passos>
     </Shell>
   );
 }
@@ -73,7 +74,8 @@ function ErpSection({ onChanged }: { onChanged: () => void | Promise<void> }) {
     : conn.adapter === "mock" ? "ERP simulado, com dados fictícios"
     : conn.configured ? "Conectado" : "Ainda não conectado";
   return (
-    <Secao marca={1} titulo="Conexão com o ERP" resumo={resumo} aberta={!!conn && conn.adapter !== "mock" && !conn.configured}>
+    <Secao marca={1} titulo="Conexão com o ERP" resumo={resumo} aberta={!!conn && conn.adapter !== "mock" && !conn.configured}
+      id="passo-erp" estado={!conn ? undefined : conn.adapter === "mock" || conn.configured ? "pronto" : "falta"}>
       <Loaded state={state}>
         {({ conn, connectors }) => {
           const simulated = conn.adapter === "mock";
@@ -163,8 +165,12 @@ function ErpSection({ onChanged }: { onChanged: () => void | Promise<void> }) {
 function CatalogSection() {
   const action = useAction();
   const [result, setResult] = useState<SyncResult | null>(null);
+  const produtos = useLoad(() => api<Product[]>("/products?limit=1"), []);
+  const temProdutos = produtos.data ? produtos.data.length > 0 : undefined;
   return (
-    <Secao marca={2} titulo="Catálogo de produtos" resumo="Copia os produtos e as unidades do ERP">
+    <Secao marca={2} titulo="Catálogo de produtos" id="passo-catalogo"
+      resumo={temProdutos === undefined ? "Copia os produtos e as unidades do ERP" : temProdutos ? "Produtos copiados do ERP" : "Ainda não copiado do ERP"}
+      estado={temProdutos === undefined ? undefined : temProdutos ? "pronto" : "falta"}>
       <p className="muted small">Copia unidades e produtos do ERP. Só lê o ERP; o que sumiu de lá é desativado aqui, nunca apagado.</p>
       {action.error && <ErrorBox message={action.error} />}
       {result && (
@@ -179,7 +185,10 @@ function CatalogSection() {
       <button className="primary" disabled={action.busy} onClick={() => {
         setResult(null);
         // Catálogos grandes demoram por causa do limite de requisições do ERP.
-        void action.run(async () => setResult(await api<SyncResult>("/catalog/sync", { method: "POST", timeoutMs: 600_000 })));
+        void action.run(async () => {
+          setResult(await api<SyncResult>("/catalog/sync", { method: "POST", timeoutMs: 600_000 }));
+          await produtos.reload();
+        });
       }}>{action.busy ? "Sincronizando…" : "Sincronizar catálogo"}</button>
     </Secao>
   );
@@ -194,10 +203,15 @@ function StoresSection({ erpLocations }: { erpLocations: ErpLocation[] | null })
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [adding, setAdding] = useState(false);
   const total = stores.data?.length;
+  // Pronto: há loja e todas têm endereço e localização (o ponto pelo celular precisa da localização).
+  const incompletas = stores.data?.filter((s) => !s.city || s.latitude == null).length ?? 0;
+  const estado = total === undefined ? undefined : total > 0 && incompletas === 0 ? "pronto" : "falta";
 
   return (
-    <Secao marca={3} titulo="Lojas e locais de estoque"
-      resumo={total === undefined ? "Carregando…" : total === 0 ? "Nenhuma loja ainda" : total === 1 ? "1 loja" : `${total} lojas`}>
+    <Secao marca={3} titulo="Lojas e locais de estoque" id="passo-lojas" estado={estado}
+      resumo={total === undefined ? "Carregando…" : total === 0 ? "Nenhuma loja ainda"
+        : incompletas > 0 ? `${total === 1 ? "1 loja" : `${total} lojas`} · falta endereço ou localização`
+        : total === 1 ? "1 loja" : `${total} lojas`}>
       <Loaded state={stores}>
         {(rows) => (
           <>
@@ -386,7 +400,9 @@ function UsersSection() {
 
   const total = state.data?.users.length;
   return (
-    <Secao marca={4} titulo="Usuários" resumo={total === undefined ? "Carregando…" : total === 1 ? "1 pessoa" : `${total} pessoas`}>
+    <Secao marca={4} titulo="Usuários" id="passo-usuarios"
+      estado={total === undefined ? undefined : total > 1 ? "pronto" : "falta"}
+      resumo={total === undefined ? "Carregando…" : total === 1 ? "Só você até agora" : `${total} pessoas com acesso`}>
       <Loaded state={state}>
         {({ users, stores }) => (
           <>

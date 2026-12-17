@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import simboloColorido from "../assets/brand/symbol_color.svg";
 import simboloReverso from "../assets/brand/symbol_reverse.svg";
 import { errorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { ROLE } from "../lib/format";
+import { itemAtivo, menuDoUsuario, useLigadoEquipe } from "../lib/menu";
 import { AvisoVersao } from "./AvisoVersao";
 import { SeloTela } from "./Suporte";
 
@@ -66,54 +68,176 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
 }
 
 /**
- * Moldura de toda tela logada: faixa da marca com o título, o ícone da tela e, em `help`, uma frase curta,
- * em linguagem do dia a dia, dizendo para que a tela serve. Quem usa o app não é da área de informática.
+ * Moldura de toda tela logada (padrão visual SysOrdem): barra branca compacta com Voltar, ícone e título; a dica,
+ * quando há, vira uma linha curta no começo da tela. No celular o menu fica embaixo; no computador, na lateral.
+ * `acoes`: botões da barra (ex.: "+ Nova"), à direita do título.
  */
-export function Shell({ title, subtitle, back, help, icon, children }: {
-  title: string; subtitle?: string; back?: string; help?: ReactNode; icon?: IconName; children: ReactNode;
+export function Shell({ title, subtitle, back, help, icon, acoes, children }: {
+  title: string; subtitle?: string; back?: string; help?: ReactNode; icon?: IconName; acoes?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <>
-      <header className="topo">
-        <div className="topo__barra">
-          {back
-            ? <Link to={back} className="topo__voltar" aria-label="Voltar"><Icon name="voltar" size={26} /></Link>
-            /* Abaixo de 180 px a marca usa só o símbolo (Manual da Marca) */
-            : <LogoSymbol size={34} />}
-          <span className="topo__app">MercadoPilot</span>
-        </div>
-        <div className="topo__titulo">
-          {icon && <span className={`topo__icone tom--${icon}`}><Icon name={icon} size={28} /></span>}
-          <div className="grow">
-            <h1>{title}</h1>
-            {subtitle && <p className="topo__sub">{subtitle}</p>}
+    <div className="app">
+      <MenuLateral />
+      <div className="app__principal">
+        <header className="barra">
+          <div className="barra__interna">
+            {back
+              ? <Link to={back} className="barra__voltar" aria-label="Voltar"><Icon name="voltar" size={22} /></Link>
+              : <span className="barra__marca"><LogoSymbol size={30} variant="escura" /></span>}
+            {icon && <span className={`barra__icone tom--${icon}`}><Icon name={icon} size={20} /></span>}
+            <div className="grow barra__textos">
+              <h1>{title}</h1>
+              {subtitle && <p className="barra__sub">{subtitle}</p>}
+            </div>
+            {acoes && <div className="barra__acoes">{acoes}</div>}
           </div>
-        </div>
-        {help && <p className="topo__dica">{help}</p>}
-      </header>
-      <main className="content">
-        <AvisoVersao />
-        {children}
-        <SeloTela />
-      </main>
+        </header>
+        <main className="content">
+          <AvisoVersao />
+          {help && (
+            <p className="dica"><Icon name="ajuda" size={18} /><span>{help}</span></p>
+          )}
+          {children}
+          <SeloTela />
+        </main>
+      </div>
       <BottomNav />
-    </>
+    </div>
   );
 }
 
-/** Seção que abre e fecha: a tela mostra primeiro um resumo de cada assunto, e a pessoa abre só o que precisa. */
-export function Secao({ marca, titulo, resumo, aberta, children }: {
-  marca: IconName | number; titulo: string; resumo?: ReactNode; aberta?: boolean; children: ReactNode;
-}) {
+/** Menu do computador: os mesmos módulos da tela Início, agrupados, sempre à vista. Some no celular. */
+function MenuLateral() {
+  const { user, logout } = useAuth();
+  const { pathname } = useLocation();
+  const ligado = useLigadoEquipe(user?.id ?? "");
+  if (!user) return null;
+  const grupos = menuDoUsuario(user, ligado);
+  const ativo = itemAtivo(grupos.flatMap((g) => g.itens), pathname);
   return (
-    <details className="card secao" open={aberta}>
+    <aside className="lateral" aria-label="Menu">
+      <Link to="/" className="lateral__marca">
+        <LogoSymbol size={32} />
+        <span>MercadoPilot</span>
+      </Link>
+      <nav className="lateral__nav">
+        {grupos.map((g) => (
+          <div key={g.titulo || "inicio"} className="lateral__grupo">
+            {g.titulo && <p className="lateral__titulo">{g.titulo}</p>}
+            {g.itens.map((i) => (
+              <Link key={i.to} to={i.to} className="lateral__item" aria-current={ativo === i.to ? "page" : undefined}>
+                <Icon name={i.icon} size={20} />
+                <span>{i.titulo}</span>
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="lateral__rodape">
+        <Avatar nome={user.full_name} />
+        <div className="grow lateral__pessoa">
+          <strong>{user.full_name}</strong>
+          <span>{ROLE[user.role]}</span>
+        </div>
+        <button type="button" className="lateral__sair" onClick={logout} aria-label="Sair" title="Sair">
+          <Icon name="sair" size={20} />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/** Situação de um passo de configuração: "opcional" não conta no progresso. */
+export type EstadoPasso = "pronto" | "falta" | "opcional";
+
+interface Passo { id: string; titulo: string; estado: EstadoPasso }
+const PassosContext = createContext<((p: Passo) => void) | null>(null);
+
+/**
+ * Lista de passos com progresso: cada `Secao` com `id` e `estado` se registra, e o quadro do topo mostra
+ * "N de M prontos" e o botão Continuar, que abre o próximo passo que falta.
+ */
+export function Passos({ children }: { children: ReactNode }) {
+  const [passos, setPassos] = useState<Passo[]>([]);
+  const registrar = useCallback((p: Passo) => {
+    setPassos((atual) => {
+      const i = atual.findIndex((x) => x.id === p.id);
+      if (i >= 0 && atual[i]!.estado === p.estado && atual[i]!.titulo === p.titulo) return atual;
+      return i >= 0 ? atual.map((x, j) => (j === i ? p : x)) : [...atual, p];
+    });
+  }, []);
+  return (
+    <PassosContext.Provider value={registrar}>
+      <ResumoPassos passos={passos} />
+      {children}
+    </PassosContext.Provider>
+  );
+}
+
+function ResumoPassos({ passos }: { passos: Passo[] }) {
+  const contam = passos.filter((p) => p.estado !== "opcional");
+  if (contam.length === 0) return null;
+  const prontos = contam.filter((p) => p.estado === "pronto").length;
+  const proximo = contam.find((p) => p.estado === "falta");
+  const pct = Math.round((prontos / contam.length) * 100);
+  return (
+    <section className="card progresso" aria-label="Progresso">
+      <div className="progresso__topo">
+        <strong>{prontos} de {contam.length} passos prontos</strong>
+        <span className="progresso__pct">{pct}%</span>
+      </div>
+      <div className="progresso__trilho" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      {proximo ? (
+        <div className="progresso__proximo">
+          <span className="muted">Próximo: <strong>{proximo.titulo}</strong></span>
+          <button type="button" className="primary" onClick={() => abrirSecao(proximo.id)}>Continuar</button>
+        </div>
+      ) : (
+        <p className="progresso__ok"><Icon name="ok" size={18} /> Tudo pronto para usar.</p>
+      )}
+    </section>
+  );
+}
+
+/** Abre a seção e rola até ela (o Continuar do progresso e os links "Ir para…"). */
+export function abrirSecao(id: string) {
+  const el = document.getElementById(id);
+  if (el instanceof HTMLDetailsElement) el.open = true;
+  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+const ROTULO_ESTADO: Record<EstadoPasso, { texto: string; tom: string }> = {
+  pronto: { texto: "Pronto", tom: "ok" },
+  falta: { texto: "Falta", tom: "warn" },
+  opcional: { texto: "Opcional", tom: "neutral" },
+};
+
+/** Seção que abre e fecha: a tela mostra primeiro um resumo de cada assunto, e a pessoa abre só o que precisa. */
+export function Secao({ marca, titulo, resumo, aberta, id, estado, children }: {
+  marca: IconName | number; titulo: string; resumo?: ReactNode; aberta?: boolean;
+  /** Com `id` e `estado`, a seção entra no progresso de `Passos` e mostra o selo Pronto/Falta/Opcional. */
+  id?: string; estado?: EstadoPasso; children: ReactNode;
+}) {
+  const registrar = useContext(PassosContext);
+  useEffect(() => {
+    if (registrar && id && estado) registrar({ id, titulo, estado });
+  }, [registrar, id, titulo, estado]);
+  const pronto = estado === "pronto";
+  return (
+    <details className={`card secao${pronto ? " secao--pronta" : ""}`} open={aberta} id={id}>
       <summary>
-        <span className="secao__marca" aria-hidden>{typeof marca === "number" ? marca : <Icon name={marca} size={24} />}</span>
+        <span className="secao__marca" aria-hidden>
+          {pronto ? <Icon name="ok" size={22} /> : typeof marca === "number" ? marca : <Icon name={marca} size={22} />}
+        </span>
         <span className="grow secao__texto">
           <strong>{titulo}</strong>
           {resumo && <span className="secao__resumo">{resumo}</span>}
         </span>
-        <span className="secao__seta" aria-hidden><Icon name="seta" size={22} /></span>
+        {estado && <span className={`badge ${ROTULO_ESTADO[estado].tom}`}>{ROTULO_ESTADO[estado].texto}</span>}
+        <span className="secao__seta" aria-hidden><Icon name="seta" size={20} /></span>
       </summary>
       <div className="secao__corpo">{children}</div>
     </details>
@@ -132,8 +256,9 @@ export function Avatar({ nome, grande }: { nome: string; grande?: boolean }) {
 function BottomNav() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const emConta = pathname === "/conta";
-  const emConfig = pathname === "/configuracao";
+  const dentro = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  const emConta = dentro("/conta");
+  const emConfig = dentro("/configuracao") || dentro("/contabilidade/codigos");
   const tabs: { to: string; icon: IconName; label: string; active: boolean }[] = [
     { to: "/", icon: "inicio", label: user?.role === "accountant" ? "Painel" : "Início", active: !emConta && !emConfig },
     ...(user?.role === "admin" ? [{ to: "/configuracao", icon: "configuracao" as const, label: "Configuração", active: emConfig }] : []),

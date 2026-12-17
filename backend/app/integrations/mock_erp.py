@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from app.integrations.erp_port import (
+    ErpCompany,
     ErpNotFoundError,
     ErpProduct,
     ErpStockBalance,
@@ -33,6 +34,13 @@ DEFAULT_BALANCES = {
 }
 
 
+# Empresa fictícia (CNPJ de exemplo, sem dono real).
+DEFAULT_COMPANY = ErpCompany(
+    trade_name="Supermercado Exemplo", legal_name="Supermercado Exemplo Ltda", cnpj="11222333000181",
+    street="Avenida Central, 100", district="Centro", city="Marabá", state="PA", postal_code="68500000",
+    phone=None,
+)
+
 DEFAULT_LOCATIONS = [
     ErpStockLocation("DEP", "Depósito"),
     ErpStockLocation("LOJA", "Loja"),
@@ -55,6 +63,9 @@ class MockErpAdapter:
 
     def check_connection(self) -> None:
         return None
+
+    def get_company(self) -> ErpCompany:
+        return DEFAULT_COMPANY
 
     def list_stock_locations(self) -> list[ErpStockLocation]:
         return list(DEFAULT_LOCATIONS)

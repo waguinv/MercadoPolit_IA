@@ -3,39 +3,12 @@ import { Link } from "react-router-dom";
 
 import { Icon, Shell, type IconName } from "../../components/ui";
 import { api } from "../../lib/api";
-import { canManage, ehDP, useAuth, usaEstoque, useUser } from "../../lib/auth";
+import { canManage, useAuth, usaEstoque, useUser } from "../../lib/auth";
 import { canApprove, type ConsumptionConfig } from "../../lib/consumption";
 import { canApproveLoss } from "../../lib/losses";
 import { canApproveReturn } from "../../lib/returns";
-import { podeVerContabilidade } from "../../lib/contabilidade";
-import { podeVerEscalas } from "../../lib/escalas";
+import { atalhosDoUsuario, useLigadoEquipe } from "../../lib/menu";
 import type { User } from "../../lib/types";
-
-/** Cada atalho diz, com palavras do dia a dia, o que a pessoa vai fazer. */
-const ATALHOS: { to: string; icon: IconName; titulo: string; texto: string; cor: string }[] = [
-  { to: "/inventario", icon: "inventario", titulo: "Contar estoque", texto: "Conferir quantos produtos tem na loja", cor: "inventario" },
-  { to: "/recebimentos", icon: "recebimento", titulo: "Receber mercadoria", texto: "Conferir a entrega do fornecedor", cor: "recebimento" },
-  { to: "/consumo", icon: "consumo", titulo: "Consumo interno", texto: "Produto da loja usado pela equipe", cor: "consumo" },
-  { to: "/perdas", icon: "perda", titulo: "Perdas e avarias", texto: "Produto quebrado, estragado ou vencido", cor: "perda" },
-  { to: "/devolucoes", icon: "devolucao", titulo: "Devolver ao fornecedor", texto: "Troca ou devolução de mercadoria", cor: "devolucao" },
-];
-
-const ATALHO_PONTO = { to: "/ponto", icon: "ok" as IconName, titulo: "Marcar ponto", texto: "Entrada, intervalo e saída", cor: "escalas" };
-
-const ATALHO_MINHA_ESCALA = { to: "/minha-escala", icon: "escalas" as IconName, titulo: "Minha escala", texto: "Meus turnos e folgas publicados", cor: "escalas" };
-
-const ATALHO_CONTABILIDADE = { to: "/contabilidade", icon: "contabilidade" as IconName, titulo: "Contabilidade", texto: "Entregas ao escritório contábil", cor: "contabilidade" };
-
-const ATALHO_ESCALAS = { to: "/escalas/periodos", icon: "escalas" as IconName, titulo: "Escalas e equipe", texto: "Grade, turnos e regras da CLT", cor: "escalas" };
-
-const ATALHO_MEU_ESPELHO = { to: "/ponto/espelho", icon: "contabilidade" as IconName, titulo: "Meu espelho", texto: "Minhas horas do mês", cor: "escalas" };
-
-/** Atalhos a mais do Departamento Pessoal: o dia do ponto e o fechamento do mês. */
-const ATALHOS_DP = [
-  { to: "/escalas/hoje", icon: "ok" as IconName, titulo: "Ponto de hoje", texto: "Quem já chegou e o que falta", cor: "escalas" },
-  { to: "/escalas/ocorrencias", icon: "sino" as IconName, titulo: "Ocorrências", texto: "Atrasos, faltas e correções para decidir", cor: "escalas" },
-  { to: "/escalas/fechamento", icon: "contabilidade" as IconName, titulo: "Fechamento do mês", texto: "Conferir e fechar o ponto", cor: "escalas" },
-];
 
 interface Pendencia {
   to: string;
@@ -120,23 +93,12 @@ export function HomePage() {
   const { logout } = useAuth();
   const pendencias = usePendencias(user);
   const primeiroNome = user.full_name.split(" ")[0] ?? user.full_name;
-  // Atalho "Minha escala" só para quem está ligado a uma pessoa da equipe; sem rede, a tela segue sem ele.
-  const [ligado, setLigado] = useState<boolean | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    api<{ linked: boolean }>("/workforce/me/schedule").then((m) => { if (vivo) setLigado(m.linked); }).catch(() => undefined);
-    return () => { vivo = false; };
-  }, []);
+  // Atalhos de ponto e "Minha escala" só para quem está ligado a uma pessoa da equipe; sem rede, a tela segue sem eles.
+  const ligado = useLigadoEquipe(user.id);
   const funcionario = user.role === "employee";
   // Sem nenhuma lista a conferir (DP e Funcionário), o quadro "Aguardando você" não aparece.
   const temPendencias = contadores(user).length > 0;
-  const atalhos = [
-    ...(usaEstoque(user) ? ATALHOS : []),
-    ...(ligado ? [ATALHO_PONTO, ATALHO_MINHA_ESCALA, ...(funcionario ? [ATALHO_MEU_ESPELHO] : [])] : []),
-    ...(ehDP(user) ? ATALHOS_DP : []),
-    ...(podeVerEscalas(user) ? [ATALHO_ESCALAS] : []),
-    ...(podeVerContabilidade(user) ? [ATALHO_CONTABILIDADE] : []),
-  ];
+  const atalhos = atalhosDoUsuario(user, ligado);
 
   return (
     <Shell title={`${saudacao(new Date())}, ${primeiroNome}!`} subtitle="O que você quer fazer agora?">

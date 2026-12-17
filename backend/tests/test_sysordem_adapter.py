@@ -54,7 +54,7 @@ def test_auth_header_url_and_only_get_requests():
 def test_adapter_exposes_no_write_methods():
     a = make(lambda r: page([]))
     public = {n for n in dir(a) if not n.startswith("_") and callable(getattr(a, n))}
-    assert public == {"check_connection", "list_units", "list_products", "list_stock_locations",
+    assert public == {"check_connection", "get_company", "list_units", "list_products", "list_stock_locations",
                       "get_stock_balance", "list_location_balances", "close"}
 
 

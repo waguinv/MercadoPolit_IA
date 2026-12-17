@@ -130,6 +130,10 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Fechamento do mês com assinatura, planilha CSV de conferência e reabertura com motivo; mês fechado não muda.
 - Indicadores com fórmula visível: cobertura planejada e realizada, pontualidade e faltas.
 
+## Novo visual SysOrdem
+- Barra do topo compacta, menu lateral no computador e menu embaixo no celular; guia em `docs/PADRAO_VISUAL_SYSORDEM.md`.
+- Configuração com progresso ("N de M passos prontos") e botão Continuar; dados da loja (nome, CNPJ, endereço) trazidos do SysOrdem ERP.
+
 ## Chave da IA pela tela
 - Em Configuração › Automação e IA, o administrador cola a chave da Anthropic; ela é conferida, guardada cifrada e nunca reaparece.
 

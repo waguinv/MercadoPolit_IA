@@ -589,6 +589,48 @@ Primeira parte da Etapa 5, escolhida por ser a de regras mais completas na arqui
    7.2 folha no layout do Domínio (**por último**, decisão do dono em 2026-12-16: depois dos testes do app; o botão já existe,
    ver "Preparação para o teste"; aguarda o layout oficial, arquivo de exemplo, códigos e rubricas da contabilidade) → 7.3 painel completo (**concluído**, ver "Etapa 7.3").
    Especificação: `docs/MODULO_CONTABILIDADE.md`.
+7. **Novo visual SysOrdem em todo o app** (pedido do dono em 2026-12-17; guia em `docs/PADRAO_VISUAL_SYSORDEM.md`), em 3 entregas:
+   **entrega 1** base visual, menu lateral no computador e Configuração (**concluída**, ver "Novo visual: entrega 1") →
+   entrega 2 Escalas e Equipe → entrega 3 estoque, recebimento, perdas, devoluções, ponto e contabilidade.
+
+## Novo visual: entrega 1 (2026-12-17)
+
+Pedido do dono: telas mais modernas e práticas, padrão único dos sistemas SysOrdem, também no computador; cadastro da loja
+puxando os dados do SysOrdem ERP.
+
+### Entregue
+- **Moldura nova em todas as telas** (`Shell`): barra branca compacta e fixa (Voltar, ícone, título, subtítulo); a explicação
+  saiu do cabeçalho verde e virou uma linha de dica. **Computador (≥ 1024 px):** menu lateral verde com os módulos do perfil,
+  agrupados, e a pessoa logada com Sair; conteúdo até 1040 px. Lista única de módulos por perfil em `lib/menu.ts`, usada pela
+  tela Início e pelo menu lateral.
+- **Correção:** o menu de baixo marcava "Início" nas telas internas de Configuração; agora marca o grupo certo.
+- **Peças mais leves:** campos e botões de 48 px, avisos com fundo claro, selos em tom claro, atalhos da Início com ícone num
+  quadrado claro da cor do assunto (grade automática no computador).
+- **Configuração (`CFG-01`):** quadro "N de M passos prontos" com barra e botão **Continuar** (abre o próximo que falta); selo
+  Pronto/Falta/Opcional em cada passo (ERP, catálogo, lojas com endereço e localização, usuários; consumo e automação opcionais).
+  Automação e IA (`CFG-02`) com os mesmos selos.
+- **Dados da loja pelo ERP:** `GET /api/v1/stores/{id}/erp-data` (só administrador) lê `GET /api/empresa/v1` do SysOrdem
+  (**só leitura**) e devolve nome fantasia, razão social, CNPJ, endereço (logradouro, número e complemento), bairro, cidade, UF,
+  CEP e telefone. Os dados do responsável (CPF, endereço pessoal, e-mail) **não são lidos** do retorno. A tela mostra a ficha
+  da loja; ao cadastrar uma loja sem dados, o formulário já chega preenchido pelo ERP ("Trazer do ERP" refaz). Nada é gravado sem
+  **Salvar**. O nome da loja passou a ser editável (`PATCH /stores/{id}` com `name`; vazio é recusado, nulo é ignorado).
+- Guia `docs/PADRAO_VISUAL_SYSORDEM.md` para os outros sistemas SysOrdem.
+
+### Verificado por execução
+- `pytest -q` (backend inteiro), `ruff check .`; testes novos em `tests/test_loja_dados_erp.py` (adaptador com HTTP simulado:
+  só GET, endereço montado, CEP numérico com zero à esquerda, valores inválidos descartados, nada do responsável no resultado;
+  rota só para admin, 404 para outra organização, erro do ERP vira mensagem clara, nada gravado; troca de nome).
+- `npm test` com `lib/menu.test.ts` (Configuração só para admin, contabilidade só no painel, funcionário só com login ligado,
+  menu = atalhos da Início, tela atual pelo prefixo), `tsc`, `npm run build`.
+- Quebras de propósito, todas pegas: Configuração visível a todos; prefixo sem "/" ("/escalasx" marcava Escalas); razão social
+  trocada pelo nome do responsável; rota aberta a qualquer perfil; CEP sem o zero da frente; nome nulo apagando o nome da loja.
+- Navegador local (ERP simulado), 375 px e computador: Início, Configuração (progresso, Continuar abre Lojas, "Trazer do ERP"
+  preenche nome, CNPJ e endereço), Automação e IA, menu lateral marcando a tela atual.
+- Sem migração nova (só esquema de entrada).
+
+### NÃO verificado
+- Leitura da empresa no **SysOrdem real** (só com HTTP simulado no formato do Swagger): conferir no primeiro uso em produção.
+- Celular de verdade; telas de Escalas, estoque, ponto e contabilidade no visual novo (entregas 2 e 3).
 
 ## Chave da IA pela tela (2026-12-16)
 

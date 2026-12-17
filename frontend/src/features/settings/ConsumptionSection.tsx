@@ -28,7 +28,7 @@ export function ConsumptionSection() {
 
   const ativos = state.data?.departments.filter((d) => d.is_active).length;
   return (
-    <Secao marca={5} titulo="Consumo interno"
+    <Secao marca={5} titulo="Consumo interno" id="passo-consumo" estado="opcional"
       resumo={ativos === undefined ? "Carregando…" : ativos === 0 ? "Nenhum departamento ainda" : ativos === 1 ? "1 departamento" : `${ativos} departamentos`}>
       <Loaded state={state}>
         {(cfg) => (

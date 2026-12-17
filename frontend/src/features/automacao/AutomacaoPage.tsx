@@ -18,7 +18,7 @@ export function AutomacaoPage() {
   const [nova, setNova] = useState<(ChaveServico & { key: string }) | null>(null);
 
   return (
-    <Shell title="Automação e IA" subtitle="Assistente de IA e avisos pelo n8n" back="/configuracao" icon="configuracao"
+    <Shell title="Automação e IA" subtitle="Assistente de IA e avisos pelo Telegram" back="/configuracao" icon="ia"
       help="Tudo começa desligado. A IA só explica e resume; quem decide e publica é sempre uma pessoa.">
       {acao.erro && <ErrorBox message={acao.erro} />}
       <Loaded state={ia}>
@@ -35,6 +35,7 @@ export function AutomacaoPage() {
         {(a) => (
           <>
             <Secao marca={2} titulo="Avisos automáticos (n8n)"
+              estado={a.automations.some((x) => x.enabled) ? "pronto" : "opcional"}
               resumo={`${a.automations.filter((x) => x.enabled).length} de ${a.automations.length} ligado(s)`}>
               <p className="muted small">
                 O n8n lê estes avisos pela API e manda a mensagem pelo canal que você escolher (Telegram, e-mail).
@@ -63,6 +64,7 @@ export function AutomacaoPage() {
             </Secao>
 
             <Secao marca={3} titulo="Chave do n8n"
+              estado={a.keys.some((k) => !k.revoked_at) ? "pronto" : "opcional"}
               resumo={a.keys.filter((k) => !k.revoked_at).length ? `${a.keys.filter((k) => !k.revoked_at).length} chave(s) ativa(s)` : "Nenhuma chave"}>
               <p className="muted small">
                 O n8n se identifica com esta chave no cabeçalho <code>{a.header}</code>. Ela só lê os avisos acima.
@@ -119,8 +121,9 @@ function AssistenteConfig({ s, ocupado, salvar, mudouChave }: {
   const valor = limiteDigitado(limite || "0");
   const uso = usoDoLimite(s);
   return (
-    <Secao marca={1} titulo="Assistente de IA" aberta={!s.available}
-      resumo={s.available ? `Ligado · ${dolar(s.spent_month_usd)} de ${dolar(s.monthly_limit_usd)} no mês` : s.reason ?? "Desligado"}>
+    <Secao marca={1} titulo="Assistente de IA" aberta={!s.available} estado={s.available ? "pronto" : "opcional"}
+      resumo={s.available ? `Ligado · ${dolar(s.spent_month_usd)} de ${dolar(s.monthly_limit_usd)} no mês`
+        : (s.reason ?? "Desligado").replace(" Cole a chave em Automação e IA.", " Cole a chave abaixo.")}>
       <p className="muted small">
         Explica os conflitos da escala e resume a semana do ponto em português simples. Os nomes das pessoas
         não saem do servidor: a IA recebe "Pessoa 1", "Pessoa 2"… e só números. Nada muda sem você.

@@ -5,15 +5,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, require_roles
+from app.api.erp_deps import get_erp_adapter
+from app.api.v1.catalog import erp_http_error
 from app.integrations import geocoding
+from app.integrations.erp_port import ErpAdapter, ErpError
 from app.models.organization import Store
 from app.models.user import Role, User
-from app.schemas.auth import StoreCreate, StoreOut, StoreUpdate
+from app.schemas.auth import StoreCreate, StoreErpData, StoreOut, StoreUpdate
 from app.schemas.workforce import GeocodeCandidate
 from app.services import tenant_admin as svc
 
 router = APIRouter(prefix="/stores", tags=["stores"])
 AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
+Erp = Annotated[ErpAdapter, Depends(get_erp_adapter)]
 
 
 @router.post("", response_model=StoreOut, status_code=status.HTTP_201_CREATED)
@@ -71,3 +75,21 @@ def geocode_store(store_id: UUID, db: DbSession, actor: AdminUser) -> list[Geoco
     except geocoding.GeocodingError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     return [GeocodeCandidate(latitude=c.latitude, longitude=c.longitude, label=c.label) for c in found]
+
+
+@router.get("/{store_id}/erp-data", response_model=StoreErpData)
+def store_erp_data(store_id: UUID, db: DbSession, actor: AdminUser, erp: Erp) -> StoreErpData:
+    """Lê no ERP (só leitura) a empresa do token. Não grava: o admin confere e salva com PATCH."""
+    if actor.store_id is not None and actor.store_id != store_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Loja não encontrada.")
+    try:
+        svc.get_store(db, actor.organization_id, store_id)
+    except svc.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    try:
+        c = erp.get_company()
+    except ErpError as exc:
+        raise erp_http_error(exc) from exc
+    return StoreErpData(trade_name=c.trade_name, legal_name=c.legal_name, cnpj=c.cnpj, street=c.street,
+                        district=c.district, city=c.city, state=c.state, postal_code=c.postal_code,
+                        phone=c.phone)

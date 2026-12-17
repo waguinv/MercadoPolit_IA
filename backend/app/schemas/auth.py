@@ -72,7 +72,8 @@ def cnpj_valido(digitos: str) -> bool:
 
 
 class StoreUpdate(BaseModel):
-    """Campos opcionais: só muda o que vier. Texto vazio apaga o campo (exceto fuso e raio)."""
+    """Campos opcionais: só muda o que vier. Texto vazio apaga o campo (exceto nome, fuso e raio)."""
+    name: Annotated[str, Field(min_length=1, max_length=200)] | None = None
     timezone: StoreTimezone | None = None
     cnpj: str | None = None
     street: Annotated[str, Field(max_length=200)] | None = None
@@ -83,6 +84,16 @@ class StoreUpdate(BaseModel):
     latitude: Annotated[Decimal, Field(ge=-34, le=6, max_digits=9, decimal_places=6)] | None = None
     longitude: Annotated[Decimal, Field(ge=-74, le=-28, max_digits=9, decimal_places=6)] | None = None
     clock_radius_m: Annotated[int, Field(ge=30, le=2000)] | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _nome(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            raise ValueError("Informe o nome da loja.")
+        return v
 
     @field_validator("cnpj")
     @classmethod
@@ -118,6 +129,20 @@ class StoreUpdate(BaseModel):
     @classmethod
     def _txt(cls, v: str | None) -> str | None:
         return None if v is None else v.strip()
+
+
+class StoreErpData(BaseModel):
+    """Dados da empresa no ERP para preencher o cadastro da loja. Nada é gravado: o admin confere e salva."""
+
+    trade_name: str | None = None
+    legal_name: str | None = None
+    cnpj: str | None = None
+    street: str | None = None
+    district: str | None = None
+    city: str | None = None
+    state: str | None = None
+    postal_code: str | None = None
+    phone: str | None = None
 
 
 class StoreOut(BaseModel):

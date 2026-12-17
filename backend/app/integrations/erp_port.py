@@ -83,10 +83,27 @@ class ErpStockBalance:
     last_changed_at: datetime | None = None  # última alteração no ERP; fuso não informado pelo ERP
 
 
+@dataclass(frozen=True)
+class ErpCompany:
+    """Cadastro da empresa do token: só o que identifica a loja (nada do responsável, que é pessoa física)."""
+
+    trade_name: str | None
+    legal_name: str | None
+    cnpj: str | None  # só dígitos
+    street: str | None  # logradouro, número e complemento
+    district: str | None
+    city: str | None
+    state: str | None
+    postal_code: str | None  # só dígitos
+    phone: str | None
+
+
 class ErpAdapter(Protocol):
     def close(self) -> None: ...
 
     def check_connection(self) -> None: ...
+
+    def get_company(self) -> ErpCompany: ...
 
     def list_units(self) -> list[ErpUnit]: ...
 

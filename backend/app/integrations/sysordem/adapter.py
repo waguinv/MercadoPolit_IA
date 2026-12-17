@@ -22,6 +22,7 @@ import httpx
 from app.db.base import utcnow as utcnow_aware
 from app.integrations.erp_port import (
     ErpAuthError,
+    ErpCompany,
     ErpDataError,
     ErpError,
     ErpInvalidRequestError,
@@ -44,6 +45,18 @@ def _text(value: Any) -> str | None:
         return None
     s = str(value).strip()
     return s or None
+
+
+def _digits(value: Any, size: int) -> str | None:
+    """Só os dígitos, com o tamanho exato (CNPJ 14, CEP 8; o CEP vem como número e perde o zero da frente)."""
+    if value is None or isinstance(value, bool):
+        return None
+    d = "".join(ch for ch in str(value) if ch.isdigit())
+    if not d:
+        return None
+    if isinstance(value, int):
+        d = d.zfill(size)
+    return d if len(d) == size else None
 
 
 def _decimal(value: Any, field: str) -> Decimal:
@@ -171,6 +184,32 @@ class SysordemErpAdapter:
     def check_connection(self) -> None:
         """Leitura barata para validar o token (dados da empresa do token)."""
         self._get("/api/empresa/v1")
+
+    def get_company(self) -> ErpCompany:
+        """Cadastro da empresa do token. Os dados do responsável (CPF, endereço pessoal) não são lidos."""
+        e = self._get("/api/empresa/v1")
+        if not isinstance(e, dict):
+            raise ErpDataError("Dados da empresa do SysOrdem em formato inesperado.")
+        logradouro = _text(e.get("logradouro"))
+        numero = _text(e.get("numero"))
+        complemento = _text(e.get("complemento"))
+        street = logradouro
+        if street and numero:
+            street = f"{street}, {numero}"
+        if street and complemento:
+            street = f"{street} - {complemento}"
+        uf = (_text(e.get("uf")) or "").upper()
+        return ErpCompany(
+            trade_name=_text(e.get("fantasia")),
+            legal_name=_text(e.get("razaoSocial")),
+            cnpj=_digits(e.get("cnpjCpf"), 14),
+            street=street[:200] if street else None,
+            district=(_text(e.get("bairro")) or "")[:100] or None,
+            city=(_text(e.get("municipio")) or "")[:100] or None,
+            state=uf if len(uf) == 2 and uf.isalpha() else None,
+            postal_code=_digits(e.get("cep"), 8),
+            phone=_text(e.get("fone")),
+        )
 
     def list_units(self) -> list[ErpUnit]:
         units = []

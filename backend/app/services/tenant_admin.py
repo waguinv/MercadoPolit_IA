@@ -48,7 +48,7 @@ def create_store(db: Session, actor: User, data: StoreCreate) -> Store:
 def update_store(db: Session, actor: User, store_id: UUID, data: StoreUpdate) -> Store:
     store = get_store(db, actor.organization_id, store_id)
     changes = {k: v for k, v in data.model_dump(exclude_unset=True).items()
-               if not (v is None and k in ("timezone", "clock_radius_m"))}
+               if not (v is None and k in ("name", "timezone", "clock_radius_m"))}
     # Texto vazio apaga o campo; coordenadas só mudam juntas.
     changes = {k: (None if v == "" else v) for k, v in changes.items()}
     if ("latitude" in changes) != ("longitude" in changes):
