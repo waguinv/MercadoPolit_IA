@@ -89,6 +89,9 @@ class EmployeeUpdate(BaseModel):
     sector_id: UUID | None = None
     skill_sector_ids: list[UUID] | None = None
     payroll_code: Annotated[str, Field(max_length=10, pattern=r"^[0-9A-Za-z]*$")] | None = None
+    # Combinado fixo: enviar null tira o combinado.
+    fixed_shift_id: UUID | None = None
+    fixed_day_off: Annotated[int, Field(ge=0, le=6)] | None = None
     _s = field_validator("full_name", "job_title")(_strip)
 
 
@@ -113,6 +116,9 @@ class EmployeeOut(BaseModel):
     is_active: bool
     current_contract: ContractOut | None
     user_id: UUID | None = None
+    fixed_shift_id: UUID | None = None
+    fixed_shift_code: str | None = None
+    fixed_day_off: int | None = None
     contracts: list[ContractOut] = []
     warnings: list[Problem] = []
 

@@ -305,7 +305,12 @@ def update_employee(db: Session, actor: User, employee_id: UUID, data: sc.Employ
     skills = changes.pop("skill_sector_ids", None)
     if "payroll_code" in changes:
         changes["payroll_code"] = changes["payroll_code"] or None
-    changes = {k: v for k, v in changes.items() if v is not None or k == "payroll_code"}
+    anulaveis = {"payroll_code", "fixed_shift_id", "fixed_day_off"}
+    changes = {k: v for k, v in changes.items() if v is not None or k in anulaveis}
+    if changes.get("fixed_shift_id") is not None:
+        turno = db.get(WfShiftTemplate, changes["fixed_shift_id"])
+        if turno is None or turno.store_id != emp.store_id or not turno.is_active:
+            raise ConflictError("Escolha um turno ativo desta loja para o turno fixo.")
     if "sector_id" in changes:
         _store_sectors(db, emp.store_id, {changes["sector_id"]})
     for k, v in changes.items():
@@ -451,6 +456,7 @@ def employee_view(
     ]
     contracts = contracts_of(db, emp.id)
     cur = current_contract(contracts, store_today(store))
+    fixo = db.get(WfShiftTemplate, emp.fixed_shift_id) if emp.fixed_shift_id else None
     return sc.EmployeeOut(
         id=emp.id,
         store_id=emp.store_id,
@@ -463,6 +469,9 @@ def employee_view(
         is_active=emp.is_active,
         current_contract=sc.ContractOut.model_validate(cur) if cur else None,
         user_id=emp.user_id,
+        fixed_shift_id=emp.fixed_shift_id,
+        fixed_shift_code=fixo.code if fixo else None,
+        fixed_day_off=emp.fixed_day_off,
         contracts=[sc.ContractOut.model_validate(c) for c in contracts] if with_history else [],
         warnings=[sc.Problem(rule=p.rule, severity=p.severity, message=p.message) for p in (warnings or [])],
     )

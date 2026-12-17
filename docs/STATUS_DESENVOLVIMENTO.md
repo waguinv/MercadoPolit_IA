@@ -1313,3 +1313,24 @@ descontados quando tirar as férias).
 ### NÃO verificado
 - Mural e "Minha escala" não mostram o afastamento: o dia aparece vazio até a escala ser corrigida por nova revisão.
 - Não há cálculo de período aquisitivo nem de direito a férias: o sistema só registra os dias e o saldo de adiantamento.
+
+## Turno fixo e folga fixa por pessoa (2026-12-17)
+
+Pedido do dono para o Cristal: pessoas com horário combinado (ex.: abertura sempre no mesmo turno, folga sempre no mesmo dia
+da semana); a 2ª folga da semana o sistema escolhe, mantendo a cobertura mínima e o domingo alternado.
+- `wf_employees` ganhou `fixed_shift_id` e `fixed_day_off` (migração 0024, só acrescenta colunas opcionais).
+- Ficha da pessoa (FUN-02): seção "Turno e folga fixos"; `PATCH /workforce/employees/{id}` aceita os dois campos (null tira).
+  Turno precisa ser ativo e da mesma loja (409).
+- Gerador: com turno fixo, só oferece esse turno e só no setor principal; no dia da folga fixa não escala. Se o turno for
+  desativado depois, o gerador ignora o combinado de turno em vez de deixar a pessoa sem trabalho.
+- Validador: célula fora do combinado gera **alerta** (`combinado_turno_fixo`, `combinado_folga_fixa`), não bloqueio: o gestor
+  pode abrir exceção na mão.
+
+### Verificado por execução
+- `tests/test_workforce_fixo.py` (3 testes). Quebrados de propósito, cada um falhou: motor ignorando a folga fixa, motor
+  ignorando o turno fixo, aceitar turno de outra loja. Código restaurado.
+- `ruff check .` limpo; `pytest -q` completo; migração 0024 subir, conferir, descer e subir.
+- `npm run build` verde; conferido no navegador local em 375 px (salvar turno A600 e folga na terça).
+
+### NÃO verificado
+- Geração da escala real do Cristal com o combinado: feita em produção depois da implantação.

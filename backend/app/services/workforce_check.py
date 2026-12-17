@@ -46,6 +46,10 @@ class Person:
     skills: set[UUID]
     contracts: list[Contract]
     leave: dict[date, str] = field(default_factory=dict)  # dia -> tipo de afastamento (férias, atestado...)
+    # Combinado fixo: turno (id e código) e dia da semana de folga (0 = segunda ... 6 = domingo).
+    fixed_shift_id: UUID | None = None
+    fixed_shift_code: str | None = None
+    fixed_day_off: int | None = None
 
     def contract_on(self, day: date) -> Contract | None:
         for c in self.contracts:
@@ -298,6 +302,9 @@ def validate(
     return report
 
 
+_DIA_SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
 def _missing_history(
     report: Report, person: Person, hist: dict[date, Cell], hist_days: list[date], starts_on: date
 ) -> None:
@@ -377,6 +384,32 @@ def _person(
             else:
                 s.sundays_off += 1
     s.empty_days = len(empty)
+    # Combinado fixo da pessoa: preferência da loja, alerta (o gestor pode abrir exceção).
+    em_folga_fixa = [
+        d for d in days
+        if person.fixed_day_off is not None and d.weekday() == person.fixed_day_off
+        and grid.get(d) is not None and grid[d].kind == "turno"
+    ]
+    if em_folga_fixa:
+        add(
+            "combinado_folga_fixa",
+            ALERTA,
+            f"Trabalha no dia da folga fixa ({_DIA_SEMANA[person.fixed_day_off]}): "  # type: ignore[index]
+            + ", ".join(dm(d) for d in em_folga_fixa[:6]),
+            em_folga_fixa[0],
+        )
+    fora_do_turno = [
+        d for d in days
+        if person.fixed_shift_code and grid.get(d) is not None and grid[d].kind == "turno"
+        and grid[d].shift_code != person.fixed_shift_code
+    ]
+    if fora_do_turno:
+        add(
+            "combinado_turno_fixo",
+            ALERTA,
+            f"Fora do turno fixo {person.fixed_shift_code}: " + ", ".join(dm(d) for d in fora_do_turno[:6]),
+            fora_do_turno[0],
+        )
     if empty:
         add(
             "dia_sem_definicao",

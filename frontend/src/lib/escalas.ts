@@ -11,6 +11,8 @@ export interface Pessoa {
   id: string; store_id: string; full_name: string; job_title: string; sector_id: string; sector_name: string;
   skills: { id: string; name: string }[]; payroll_code: string | null; is_active: boolean;
   current_contract: Vinculo | null; contracts: Vinculo[]; warnings: Problema[]; user_id?: string | null;
+  /** Combinado fixo: turno e dia da semana de folga (0 = segunda ... 6 = domingo). */
+  fixed_shift_id?: string | null; fixed_shift_code?: string | null; fixed_day_off?: number | null;
 }
 export interface Turno {
   id: string; store_id: string; code: string; name: string; start_minute: number; end_minute: number;

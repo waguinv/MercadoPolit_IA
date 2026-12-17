@@ -250,6 +250,8 @@ def _people(
     for sk in db.scalars(select(WfEmployeeSkill).where(WfEmployeeSkill.employee_id.in_(list(by_emp)))):
         skills.setdefault(sk.employee_id, set()).add(sk.sector_id)
     afastados = base.leave_days(db, s.store_id, s.starts_on - timedelta(days=LEAVE_HISTORY_DAYS), s.ends_on)
+    turnos_loja = db.scalars(select(WfShiftTemplate).where(WfShiftTemplate.store_id == s.store_id))
+    codigos = {t.id: t.code for t in turnos_loja}
     people = {
         eid: wc.Person(
             eid,
@@ -257,6 +259,9 @@ def _people(
             skills.get(eid, set()),
             [wc.Contract(c.starts_on, c.ends_on, c.regime, c.weekly_minutes) for c in cs],
             afastados.get(eid, {}),
+            emps[eid].fixed_shift_id,
+            codigos.get(emps[eid].fixed_shift_id),  # type: ignore[arg-type]
+            emps[eid].fixed_day_off,
         )
         for eid, cs in by_emp.items()
     }

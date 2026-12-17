@@ -56,6 +56,12 @@ class WfEmployee(IdMixin, TimestampMixin, Base):
         Uuid, ForeignKey("users.id", name="fk_wf_employees_user_id"), nullable=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Combinado fixo da pessoa: o gerador só usa este turno (no setor principal) e sempre dá folga neste dia
+    # da semana (0 = segunda ... 6 = domingo). O validador alerta quando a grade foge do combinado.
+    fixed_shift_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("wf_shift_templates.id", name="fk_wf_employees_fixed_shift_id"), nullable=True
+    )
+    fixed_day_off: Mapped[int | None] = mapped_column(Integer, nullable=True)
     client_request_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
 

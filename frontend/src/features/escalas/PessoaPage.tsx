@@ -6,8 +6,8 @@ import { api } from "../../lib/api";
 import { gerePessoal, isAdmin, useUser } from "../../lib/auth";
 import { newClientKey } from "../../lib/countQueue";
 import {
-  AFASTAMENTO, afastamento, dataBR, duracao, podeEditarEscalas, resumoVinculo,
-  type Afastamentos, type Pessoa, type Problema, type Setor, type TipoAfastamento,
+  AFASTAMENTO, afastamento, dataBR, DIA_LONGO, duracao, hhmm, podeEditarEscalas, resumoVinculo,
+  type Afastamentos, type Pessoa, type Problema, type Setor, type TipoAfastamento, type Turno,
 } from "../../lib/escalas";
 
 import { Problemas, useAcao } from "./comum";
@@ -29,6 +29,7 @@ export function PessoaPage() {
             <Problemas lista={avisos} />
             <Dados pessoa={p} aoSalvar={pessoa.reload} />
             <Vinculos pessoa={p} aoSalvar={async (w) => { setAvisos(w); await pessoa.reload(); }} />
+            <Combinado pessoa={p} aoSalvar={pessoa.reload} />
             <FeriasAfastamentos pessoa={p} />
             <AcessoApp pessoa={p} aoSalvar={pessoa.reload} />
           </>
@@ -178,6 +179,56 @@ function Vinculos({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: (avisos: Pro
             <button className="danger grow" disabled={acao.ocupado}>Confirmar desligamento</button>
           </div>
         </form>
+      )}
+    </Secao>
+  );
+}
+
+/** Turno fixo e folga fixa: o gerador segue o combinado; a 2ª folga da semana ele escolhe garantindo a cobertura. */
+function Combinado({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promise<void> }) {
+  const user = useUser();
+  const editar = podeEditarEscalas(user);
+  const turnos = useLoad(() => api<Turno[]>(`/stores/${pessoa.store_id}/workforce/shifts`), [pessoa.store_id]);
+  const acao = useAcao();
+  const [turno, setTurno] = useState(pessoa.fixed_shift_id ?? "");
+  const [folga, setFolga] = useState(pessoa.fixed_day_off == null ? "" : String(pessoa.fixed_day_off));
+  const atual = pessoa.fixed_shift_id ?? "";
+  const folgaAtual = pessoa.fixed_day_off == null ? "" : String(pessoa.fixed_day_off);
+  const partes = [
+    pessoa.fixed_shift_code ? `turno ${pessoa.fixed_shift_code}` : null,
+    pessoa.fixed_day_off != null ? `folga às ${DIA_LONGO[pessoa.fixed_day_off]}s` : null,
+  ].filter(Boolean);
+  const ativos = turnos.data?.filter((t) => t.is_active || t.id === atual) ?? [];
+  return (
+    <Secao marca="relogio" titulo="Turno e folga fixos" resumo={partes.length ? partes.join(" · ") : "Sem combinado fixo"}>
+      <p className="muted small">
+        Para quem tem horário combinado. Ao gerar a escala, a pessoa só recebe este turno (no setor principal) e sempre folga
+        neste dia. A outra folga da semana o sistema escolhe, mantendo o mínimo de pessoas em cada setor e o domingo alternado.
+      </p>
+      <label>
+        Turno fixo
+        <select value={turno} disabled={!editar} onChange={(e) => setTurno(e.target.value)}>
+          <option value="">Sem turno fixo (o sistema escolhe)</option>
+          {ativos.map((t) => (
+            <option key={t.id} value={t.id}>{t.code} · {hhmm(t.start_minute)} às {hhmm(t.end_minute)}{t.name ? ` · ${t.name}` : ""}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Folga fixa
+        <select value={folga} disabled={!editar} onChange={(e) => setFolga(e.target.value)}>
+          <option value="">Sem folga fixa (o sistema escolhe)</option>
+          {DIA_LONGO.map((d, i) => <option key={i} value={i}>{d}</option>)}
+        </select>
+      </label>
+      {acao.erro && <ErrorBox message={acao.erro} />}
+      {editar && (
+        <button className="primary" disabled={acao.ocupado || (turno === atual && folga === folgaAtual)} onClick={() => void acao.rodar(async () => {
+          await api(`/workforce/employees/${pessoa.id}`, {
+            method: "PATCH", body: { fixed_shift_id: turno || null, fixed_day_off: folga === "" ? null : Number(folga) },
+          });
+          await aoSalvar();
+        })}>Salvar combinado</button>
       )}
     </Secao>
   );

@@ -115,6 +115,10 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - O validador confere na hora descanso de 11h, dias seguidos, dias do 5x2/6x1, carga semanal, domingos, feriados, saída antecipada em
   datas e a cobertura mínima de cada setor por faixa de horário. Regra obrigatória bloqueia; cobertura e carga só alertam.
 
+## Turno e folga fixos
+- Na ficha da pessoa: turno fixo e dia fixo de folga. O gerador segue o combinado e escolhe a outra folga da semana
+  mantendo a cobertura; fugir do combinado na mão gera alerta.
+
 ## Férias e afastamentos
 - Na ficha da pessoa (Escalas › Equipe): lançar férias, **férias adiantadas** (descontadas nas próximas férias), atestado, licença
   ou outro afastamento. Nesses dias a pessoa fica fora da escala e o ponto não cobra marcação; cancelar pede motivo e nada é apagado.

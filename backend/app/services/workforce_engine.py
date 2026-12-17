@@ -132,8 +132,13 @@ def generate(
         c = hist.get((p, d))
         return None if c is None else int(c.kind == "turno")
 
+    ids_turnos = {t.id for t in shifts}
     for person in people:
         setores = [s for s in {person.sector_id, *person.skills} if s in active_sectors]
+        # Combinado fixo: só o turno combinado e só no setor principal (se o turno ainda existir).
+        turno_fixo = person.fixed_shift_id if person.fixed_shift_id in ids_turnos else None
+        if turno_fixo is not None:
+            setores = [s for s in setores if s == person.sector_id]
         for d in days:
             if person.contract_on(d) is None or d in person.leave:
                 continue  # sem vínculo ou afastado (férias, atestado...): não trabalha nem recebe folga
@@ -166,8 +171,10 @@ def generate(
                 m.add(v == 1)
                 x[(person.id, d, idx, fixo.sector_id)] = v  # type: ignore[index]
                 opcoes.append(v)
-            elif fixo is None:
+            elif fixo is None and d.weekday() != person.fixed_day_off:
                 for i, sh in enumerate(shifts):
+                    if turno_fixo is not None and sh.id != turno_fixo:
+                        continue
                     for setor in setores:
                         cel = _cell(person, d, sh, setor)
                         if any(
