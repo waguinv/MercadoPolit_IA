@@ -23,6 +23,7 @@ from app.models.workforce import (
     WfEmployee,
     WfEmployeeSkill,
     WfHoliday,
+    WfLeave,
     WfRule,
     WfSector,
     WfShiftTemplate,
@@ -877,3 +878,32 @@ def row_of(r: WfRule) -> wr.RuleRow:
         r.id,
         r.validated_at is not None,
     )
+
+
+# ---------- férias e afastamentos (consulta usada pela escala, pelo motor e pelo ponto) ----------
+
+LEAVE_LABEL = {
+    "ferias": "Férias",
+    "ferias_adiantadas": "Férias adiantadas",
+    "atestado": "Atestado médico",
+    "licenca": "Licença",
+    "outro": "Afastamento",
+}
+
+
+def leave_days(db: Session, store_id: UUID, ini: date, fim: date) -> dict[UUID, dict[date, str]]:
+    """Dias de afastamento ativos (não cancelados) no intervalo, por pessoa: {pessoa: {dia: tipo}}."""
+    out: dict[UUID, dict[date, str]] = {}
+    for lv in db.scalars(
+        select(WfLeave).where(
+            WfLeave.store_id == store_id,
+            WfLeave.cancelled_at.is_(None),
+            WfLeave.starts_on <= fim,
+            WfLeave.ends_on >= ini,
+        )
+    ):
+        d = max(lv.starts_on, ini)
+        while d <= min(lv.ends_on, fim):
+            out.setdefault(lv.employee_id, {})[d] = lv.kind
+            d += timedelta(days=1)
+    return out

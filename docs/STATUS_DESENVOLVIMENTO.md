@@ -606,7 +606,8 @@ depois do atual, e todos começam em 18/12: a primeira semana ficaria errada.
 - `ruff check .` limpo; `pytest -q` completo antes do push.
 
 ### NÃO verificado
-- A troca dos 13 vínculos em produção é feita pela tela depois da implantação; conferida na lista da equipe.
+- (Feito depois da implantação de 4b95328: os 13 vínculos do Cristal foram trocados para 5x2 · 42h a partir de 18/12/2026 pela tela,
+  mantendo o intervalo de cada pessoa; a lista da equipe mostra 42h para todas.)
 
 ## Turnos e calendário refeitos, com feriados automáticos (2026-12-17)
 
@@ -1283,3 +1284,32 @@ Pedido do dono do projeto: a aparência estava feia e as telas Configuração e 
 - **Comuns:** cartões com borda, barra de baixo com destaque em pílula na aba atual e botão "Voltar" dos formulários menos pesado. Cores só dos tokens da marca.
 - **Verificado:** `npm test` (62), `npm run build` e as telas Início, Configuração (passos 3, 4 e 5 abertos), Minha conta, lista e detalhe de perdas no navegador, em 390 px, como administrador. Nenhum elemento passou da largura da tela.
 - **NÃO verificado:** celular de verdade, telas de contagem e recebimento depois da mudança, perfis de operador e auditor, tela larga de computador.
+
+## Férias, férias adiantadas e afastamentos (2026-12-17)
+
+Pedido do dono: lançar férias e o **adiantamento de férias** (a pessoa ainda não tem direito, tira alguns dias agora e eles são
+descontados quando tirar as férias).
+- Tabela `wf_leaves` (migração 0023, só cria tabela e índices). Tipos: férias, férias adiantadas, atestado, licença, outro.
+  Lançamento idempotente (`client_request_id`), auditado sem dado pessoal, nunca apagado: cancelar exige motivo e o registro fica.
+- Saldo de adiantamento: dias de férias adiantadas ativas menos os dias descontados em férias ativas. Desconto só em férias,
+  nunca acima do saldo; não se cancela adiantamento que já foi descontado (cancele antes as férias que o descontaram).
+- Recusa dias que se cruzam com outro afastamento, fim antes do início, mais de 366 dias e mês já fechado no ponto.
+- Escala: o validador trata o dia como ausência (não é "dia sem definição", não conta na carga da semana) e **bloqueia** turno
+  marcado em dia de afastamento; o gerador não escala a pessoa nesses dias e desconta-os da meta 5x2/6x1. Lançamento sobre escala
+  já publicada devolve aviso para corrigir por nova revisão.
+- Ponto: o dia vira "Férias"/"Atestado médico"... no espelho e não gera pendência de marcação.
+- Telas: ficha da pessoa (FUN-02) ganhou "Férias e afastamentos" (lista, saldo de adiantados, lançar, cancelar com motivo); a grade
+  mostra FÉR/ATE/LIC/AFA e o painel do dia explica e leva à ficha. Rotas: `GET|POST /workforce/employees/{id}/leaves`,
+  `POST /workforce/leaves/{id}/cancel`.
+
+### Verificado por execução
+- `tests/test_workforce_leaves.py` (6 testes): validador, motor, saldo/desconto/cancelamento, tenant (404) e perfis (403), espelho.
+- Quebrado de propósito e algum teste falhou em cada caso: motor escalando em férias, desconto acima do saldo, ponto ignorando o
+  afastamento, validador sem bloquear turno em férias. Código restaurado.
+- `ruff check .` limpo; `pytest -q` 412 passaram / 16 ignorados; `alembic upgrade head` + `check` + downgrade para 0022 + upgrade.
+- Frontend: `npm run build` e `vitest` (99) verdes; conferido no navegador local em 375 px com dados fictícios (lançar férias
+  descontando 5 dias adiantados, saldo zerado, grade com FÉR e painel do dia).
+
+### NÃO verificado
+- Mural e "Minha escala" não mostram o afastamento: o dia aparece vazio até a escala ser corrigida por nova revisão.
+- Não há cálculo de período aquisitivo nem de direito a férias: o sistema só registra os dias e o saldo de adiantamento.

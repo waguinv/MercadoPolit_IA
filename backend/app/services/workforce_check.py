@@ -22,6 +22,13 @@ OBRIGATORIA = wr.OBRIGATORIA
 ALERTA = wr.ALERTA
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 DIAS_POR_REGIME = {"5x2": 5, "6x1": 6}
+_ROTULO_AFASTAMENTO = {
+    "ferias": "férias",
+    "ferias_adiantadas": "férias adiantadas",
+    "atestado": "atestado médico",
+    "licenca": "licença",
+    "outro": "afastamento",
+}
 
 
 @dataclass
@@ -38,6 +45,7 @@ class Person:
     sector_id: UUID
     skills: set[UUID]
     contracts: list[Contract]
+    leave: dict[date, str] = field(default_factory=dict)  # dia -> tipo de afastamento (férias, atestado...)
 
     def contract_on(self, day: date) -> Contract | None:
         for c in self.contracts:
@@ -134,6 +142,7 @@ class Summary:
     worked_minutes: int = 0
     sundays_worked: int = 0
     sundays_off: int = 0
+    leave_days: int = 0
 
 
 @dataclass
@@ -292,7 +301,9 @@ def validate(
 def _missing_history(
     report: Report, person: Person, hist: dict[date, Cell], hist_days: list[date], starts_on: date
 ) -> None:
-    faltam = [d for d in hist_days if d not in hist and person.contract_on(d) is not None]
+    faltam = [
+        d for d in hist_days if d not in hist and d not in person.leave and person.contract_on(d) is not None
+    ]
     if faltam:
         report.issues.append(
             Issue(
@@ -326,6 +337,24 @@ def _person(
     def add(rule: str, sev: str, msg: str, day: date | None = None) -> None:
         issues.append(Issue(rule, sev, msg, person.id, day))
 
+    # Afastamento (férias, atestado...): o dia conta como ausência; turno marcado nele bloqueia.
+    grid = dict(grid)
+    for d in ext_days:
+        if d not in person.leave:
+            continue
+        cell = grid.get(d)
+        if cell is not None and cell.kind == "turno":
+            if d >= days[0]:
+                add(
+                    "afastamento",
+                    OBRIGATORIA,
+                    f"{dm(d)}: a pessoa está de {_ROTULO_AFASTAMENTO.get(person.leave[d], 'afastamento')} "
+                    "e não pode ser escalada.",
+                    d,
+                )
+        else:
+            grid[d] = Cell(person.id, d, "afastamento")
+
     empty: list[date] = []
     for d in days:
         cell = grid.get(d)
@@ -333,10 +362,13 @@ def _person(
             if person.contract_on(d) is not None:
                 empty.append(d)
             continue
-        issues.extend(check_cell(person, cell, rules_on(d), holidays, day_limits))
+        if cell.kind != "afastamento":
+            issues.extend(check_cell(person, cell, rules_on(d), holidays, day_limits))
         if cell.kind == "turno":
             s.worked_days += 1
             s.worked_minutes += cell.worked
+        elif cell.kind == "afastamento":
+            s.leave_days += 1
         else:
             s.off_days += 1
         if d.weekday() == 6:
@@ -412,7 +444,11 @@ def _person(
                 f"além da carga de {wr.hhmm(contrato.weekly_minutes)} do vínculo (horas extras).",
                 semana[0],
             )
-        elif minutos < contrato.weekly_minutes and all(c is not None for c in cels):
+        elif (
+            minutos < contrato.weekly_minutes
+            and all(c is not None for c in cels)
+            and not any(c.kind == "afastamento" for c in cels if c is not None)
+        ):
             add(
                 "carga_semanal",
                 ALERTA,

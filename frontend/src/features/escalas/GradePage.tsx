@@ -9,6 +9,7 @@ import { useUser } from "../../lib/auth";
 import {
   chave, dataBR, DIA_CURTO, DIA_LONGO, diaMes, duracao, escalaEditavel, ESTADO_ESCALA, hhmm, hhmmFim,
   podeEditarEscalas, RESULTADO_MOTOR, type Celula, type Conflito, type Geracao, type Grade, type MudancaCelula,
+  afastamento,
 } from "../../lib/escalas";
 
 import { AbasEscalas } from "./comum";
@@ -364,12 +365,13 @@ function Tabela({ grade, setor, historico, aoTocar }: {
                   const c = cels.get(chave(p.id, d.day));
                   const m = marcas.get(chave(p.id, d.day));
                   const outroSetor = c?.kind === "turno" && c.sector_id !== p.sector_id;
+                  const af = p.leave?.[d.day];
                   return (
                     <td key={d.day} className={"hist" in d ? "grade__hist" : d.weekday === 6 ? "grade__dom" : undefined}>
-                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : "celula--vazia"}${m ? ` celula--${m}` : ""}`}
-                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${textoCelula(c, nomeSetor)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
+                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : af ? "celula--afastamento" : "celula--vazia"}${m ? ` celula--${m}` : ""}`}
+                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${af && !c ? afastamento(af).nome.toLowerCase() : textoCelula(c, nomeSetor)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
                         onClick={() => aoTocar(p.id, d.day)}>
-                        {c ? (c.kind === "folga" ? "FG" : c.shift_code) : "·"}
+                        {c ? (c.kind === "folga" ? "FG" : c.shift_code) : af ? afastamento(af).sigla : "·"}
                         {outroSetor && <small>{nomeSetor(c.sector_id).slice(0, 3)}</small>}
                       </button>
                     </td>
@@ -425,7 +427,13 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
         <button className="pequeno" onClick={aoFechar}>Fechar</button>
       </div>
       <span>{DIA_LONGO[d.weekday]}, {dataBR(dia)}{d.holiday ? ` · feriado: ${d.holiday}` : ""}{d.latest_end_minute !== null ? ` · saída até ${hhmmFim(d.latest_end_minute)}` : ""}</span>
-      <span className="muted">Agora: {textoCelula(c, nomeSetor)}</span>
+      {(c || !pessoa.leave?.[dia]) && <span className="muted">Agora: {textoCelula(c, nomeSetor)}</span>}
+      {pessoa.leave?.[dia] && (
+        <span className="notice">
+          {afastamento(pessoa.leave[dia]).nome}, lançado na ficha da pessoa: ela fica fora da escala neste dia e o ponto não cobra.
+          {" "}<Link to={`/escalas/equipe/${emp}`}>Ver na ficha</Link>
+        </span>
+      )}
       {doHistorico && (
         <span className="small muted">
           {c?.locked
@@ -434,7 +442,10 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
         </span>
       )}
       <ListaConflitos lista={conflitos} grade={grade} />
-      {podeMudar && (
+      {podeMudar && pessoa.leave?.[dia] && c && (
+        <button className="pequeno danger-text fit" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "vazio" })}>Tirar da escala</button>
+      )}
+      {podeMudar && !pessoa.leave?.[dia] && (
         <>
           {opcoesSetor.length > 1 && (
             <label>

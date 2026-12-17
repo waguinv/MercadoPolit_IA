@@ -4,13 +4,17 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Avatar, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../components/ui";
 import { api } from "../../lib/api";
 import { gerePessoal, isAdmin, useUser } from "../../lib/auth";
-import { dataBR, duracao, podeEditarEscalas, resumoVinculo, type Pessoa, type Problema, type Setor } from "../../lib/escalas";
+import { newClientKey } from "../../lib/countQueue";
+import {
+  AFASTAMENTO, afastamento, dataBR, duracao, podeEditarEscalas, resumoVinculo,
+  type Afastamentos, type Pessoa, type Problema, type Setor, type TipoAfastamento,
+} from "../../lib/escalas";
 
 import { Problemas, useAcao } from "./comum";
 import { SetoresExtras } from "./EquipePage";
 import { VinculoCampos, vinculoParaApi, vinculoVazio, type VinculoForm } from "./vinculo";
 
-/** FUN-02: ficha da pessoa — dados, histórico de vínculos, mudança de regime e desligamento. */
+/** FUN-02: ficha da pessoa — dados, histórico de vínculos, férias e afastamentos, mudança de regime e desligamento. */
 export function PessoaPage() {
   const { employeeId } = useParams();
   const pessoa = useLoad(() => api<Pessoa>(`/workforce/employees/${employeeId}`), [employeeId]);
@@ -25,6 +29,7 @@ export function PessoaPage() {
             <Problemas lista={avisos} />
             <Dados pessoa={p} aoSalvar={pessoa.reload} />
             <Vinculos pessoa={p} aoSalvar={async (w) => { setAvisos(w); await pessoa.reload(); }} />
+            <FeriasAfastamentos pessoa={p} />
             <AcessoApp pessoa={p} aoSalvar={pessoa.reload} />
           </>
         )}
@@ -171,6 +176,160 @@ function Vinculos({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: (avisos: Pro
           <div className="row">
             <button className="voltar" type="button" onClick={() => setModo("ver")}><span aria-hidden>←</span> Voltar</button>
             <button className="danger grow" disabled={acao.ocupado}>Confirmar desligamento</button>
+          </div>
+        </form>
+      )}
+    </Secao>
+  );
+}
+
+const dias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+
+/** Férias, férias adiantadas e afastamentos: a pessoa sai da escala nesses dias e o ponto não cobra. Nada é apagado. */
+function FeriasAfastamentos({ pessoa }: { pessoa: Pessoa }) {
+  const user = useUser();
+  const editar = podeEditarEscalas(user);
+  const dados = useLoad(() => api<Afastamentos>(`/workforce/employees/${pessoa.id}/leaves`), [pessoa.id]);
+  const acao = useAcao();
+  const [novo, setNovo] = useState(false);
+  const [chave, setChave] = useState(newClientKey);
+  const [tipo, setTipo] = useState<TipoAfastamento>("ferias");
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
+  const [descontar, setDescontar] = useState("0");
+  const [obs, setObs] = useState("");
+  const [avisos, setAvisos] = useState<string[]>([]);
+  const [cancelando, setCancelando] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+
+  const d = dados.data;
+  const pendentes = d?.advance_days_pending ?? 0;
+  const ativos = d?.leaves.filter((l) => !l.cancelled_at) ?? [];
+  const resumo = !d ? undefined
+    : pendentes ? `${dias(pendentes)} adiantado(s) a descontar`
+    : ativos.length ? `${ativos.length} lançamento(s)` : "Nenhum lançamento";
+  const total = inicio && fim && fim >= inicio ? Math.round((Date.parse(fim) - Date.parse(inicio)) / 86400000) + 1 : 0;
+
+  function abrir() {
+    setNovo(true); setChave(newClientKey()); setTipo("ferias"); setInicio(""); setFim(""); setObs("");
+    setDescontar(String(pendentes));
+  }
+
+  return (
+    <Secao marca="bandeira" titulo="Férias e afastamentos" resumo={resumo}>
+      <p className="muted small">
+        Nos dias lançados a pessoa fica fora da escala: o gerador não a escala e o ponto não cobra marcação.
+        Férias adiantadas (antes de completar o período) ficam guardadas como dias a descontar das próximas férias.
+      </p>
+      <Loaded state={dados}>
+        {(v) => (
+          <>
+            {v.advance_days_taken > 0 && (
+              <div className={pendentes ? "notice warn" : "notice"}>
+                Férias adiantadas: {dias(v.advance_days_taken)} tirados, {dias(v.advance_days_deducted)} já descontados
+                {pendentes ? `, faltam ${dias(pendentes)} para descontar nas próximas férias.` : ". Nada pendente."}
+              </div>
+            )}
+            {avisos.map((a, n) => <div key={n} className="notice warn">{a}</div>)}
+            {v.leaves.length > 0 && (
+              <ul className="plain">
+                {v.leaves.map((l) => (
+                  <li key={l.id} className="item">
+                    <span className="item__nome">
+                      <span className={l.cancelled_at ? "riscado muted" : undefined}>
+                        {afastamento(l.kind).nome} · {dataBR(l.starts_on)} a {dataBR(l.ends_on)} · {dias(l.days)}
+                      </span>
+                      <small>
+                        {l.advance_days_deducted ? `Desconta ${dias(l.advance_days_deducted)} adiantado(s). ` : ""}
+                        {l.note ? `${l.note}. ` : ""}
+                        {l.cancelled_at ? `Cancelado: ${l.cancel_reason}` : ""}
+                      </small>
+                    </span>
+                    {editar && !l.cancelled_at && cancelando !== l.id && (
+                      <button className="pequeno danger-text" onClick={() => { setCancelando(l.id); setMotivo(""); }}>Cancelar</button>
+                    )}
+                    {cancelando === l.id && (
+                      <form className="stack" onSubmit={(e: FormEvent) => {
+                        e.preventDefault();
+                        void acao.rodar(async () => {
+                          await api(`/workforce/leaves/${l.id}/cancel`, { method: "POST", body: { reason: motivo } });
+                          setCancelando(null); setAvisos([]);
+                          await dados.reload();
+                        });
+                      }}>
+                        <label>
+                          Motivo do cancelamento
+                          <input required minLength={3} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)}
+                            placeholder="Ex.: viagem adiada" />
+                        </label>
+                        <div className="row">
+                          <button className="voltar" type="button" onClick={() => setCancelando(null)}><span aria-hidden>←</span> Voltar</button>
+                          <button className="danger grow" disabled={acao.ocupado}>Confirmar cancelamento</button>
+                        </div>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </Loaded>
+      {acao.erro && <ErrorBox message={acao.erro} />}
+      {editar && !novo && <div className="acoes"><button onClick={abrir}>+ Lançar férias ou afastamento</button></div>}
+      {novo && (
+        <form className="stack" onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void acao.rodar(async () => {
+            const r = await api<Afastamentos>(`/workforce/employees/${pessoa.id}/leaves`, {
+              method: "POST",
+              body: {
+                client_request_id: chave, kind: tipo, starts_on: inicio, ends_on: fim, note: obs.trim() || null,
+                advance_days_deducted: tipo === "ferias" ? Number(descontar) || 0 : 0,
+              },
+            });
+            setNovo(false); setAvisos(r.warnings);
+            await dados.reload();
+          });
+        }}>
+          <h3>Lançar férias ou afastamento</h3>
+          <label>
+            Tipo
+            <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoAfastamento)}>
+              {(Object.keys(AFASTAMENTO) as TipoAfastamento[]).map((k) => <option key={k} value={k}>{AFASTAMENTO[k].nome}</option>)}
+            </select>
+          </label>
+          {tipo === "ferias_adiantadas" && (
+            <p className="muted small">
+              Para quem ainda não tem direito às férias e vai tirar alguns dias agora. Os dias ficam anotados e são descontados
+              quando a pessoa tirar as férias.
+            </p>
+          )}
+          <div className="row">
+            <label className="grow">
+              Primeiro dia
+              <input type="date" required value={inicio} onChange={(e) => { setInicio(e.target.value); if (!fim || fim < e.target.value) setFim(e.target.value); }} />
+            </label>
+            <label className="grow">
+              Último dia
+              <input type="date" required min={inicio || undefined} value={fim} onChange={(e) => setFim(e.target.value)} />
+            </label>
+          </div>
+          {total > 0 && <p className="small">São {dias(total)}, contando o primeiro e o último.</p>}
+          {tipo === "ferias" && pendentes > 0 && (
+            <label>
+              Descontar dias adiantados (tem {dias(pendentes)} a descontar)
+              <input type="number" min={0} max={pendentes} value={descontar} onChange={(e) => setDescontar(e.target.value)} />
+            </label>
+          )}
+          <label>
+            Observação (opcional)
+            <input maxLength={300} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: viagem" />
+          </label>
+          <p className="muted small">Não escreva diagnóstico nem CID: basta o tipo e as datas.</p>
+          <div className="row">
+            <button className="voltar" type="button" onClick={() => setNovo(false)}><span aria-hidden>←</span> Voltar</button>
+            <button className="primary grow" disabled={acao.ocupado}>Salvar</button>
           </div>
         </form>
       )}

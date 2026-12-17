@@ -16,6 +16,7 @@ from app.schemas import workforce as sc
 from app.services import workforce as svc
 from app.services import workforce_adjustments as adj
 from app.services import workforce_attendance as att
+from app.services import workforce_leaves as lv
 from app.services import workforce_publish as pub
 from app.services import workforce_schedule as sched
 from app.services import workforce_timesheet as ts
@@ -94,6 +95,26 @@ def add_contract(employee_id: UUID, body: sc.ContractData, db: DbSession, actor:
 @router.post("/workforce/employees/{employee_id}/terminate", response_model=sc.EmployeeOut)
 def terminate(employee_id: UUID, body: sc.Terminate, db: DbSession, actor: Writer):
     return svc.employee_view(db, _run(svc.terminate, db, actor, employee_id, body), with_history=True)
+
+
+# ---------- férias e afastamentos ----------
+
+
+@router.get("/workforce/employees/{employee_id}/leaves", response_model=sc.LeavesOut)
+def list_leaves(employee_id: UUID, db: DbSession, user: Reader):
+    return _run(lv.list_leaves, db, user, employee_id)
+
+
+@router.post("/workforce/employees/{employee_id}/leaves", response_model=sc.LeavesOut)
+def create_leave(employee_id: UUID, body: sc.LeaveCreate, response: Response, db: DbSession, actor: Writer):
+    out, created = _run(lv.create_leave, db, actor, employee_id, body)
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return out
+
+
+@router.post("/workforce/leaves/{leave_id}/cancel", response_model=sc.LeavesOut)
+def cancel_leave(leave_id: UUID, body: sc.LeaveCancel, db: DbSession, actor: Writer):
+    return _run(lv.cancel_leave, db, actor, leave_id, body)
 
 
 # ---------- turnos ----------

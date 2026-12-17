@@ -87,6 +87,31 @@ class WfContract(IdMixin, TimestampMixin, Base):
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
 
 
+class WfLeave(IdMixin, TimestampMixin, Base):
+    """Férias e afastamentos de uma pessoa (datas inclusivas). Nunca apagados: cancelar guarda quem e quando.
+
+    Férias adiantadas = dias tirados antes de completar o período; ficam a descontar das próximas férias
+    (advance_days_deducted, só em férias). O sistema não calcula direito a férias nem valores.
+    """
+
+    __tablename__ = "wf_leaves"
+    __table_args__ = (UniqueConstraint("organization_id", "client_request_id", name="uq_wf_leave_request"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id"), index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wf_employees.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # ferias | ferias_adiantadas | atestado | licenca | outro
+    starts_on: Mapped[date] = mapped_column(Date)
+    ends_on: Mapped[date] = mapped_column(Date)
+    advance_days_deducted: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    client_request_id: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    cancel_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
 class WfShiftTemplate(IdMixin, TimestampMixin, Base):
     """Turno modelo. end_minute <= start_minute significa que termina no dia seguinte."""
 

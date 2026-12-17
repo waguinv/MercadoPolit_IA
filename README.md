@@ -115,6 +115,10 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - O validador confere na hora descanso de 11h, dias seguidos, dias do 5x2/6x1, carga semanal, domingos, feriados, saída antecipada em
   datas e a cobertura mínima de cada setor por faixa de horário. Regra obrigatória bloqueia; cobertura e carga só alertam.
 
+## Férias e afastamentos
+- Na ficha da pessoa (Escalas › Equipe): lançar férias, **férias adiantadas** (descontadas nas próximas férias), atestado, licença
+  ou outro afastamento. Nesses dias a pessoa fica fora da escala e o ponto não cobra marcação; cancelar pede motivo e nada é apagado.
+
 ## O que existe na Etapa 6.3 (Escalas: geração e publicação)
 - "Gerar escala" na grade: o motor (OR-Tools) monta a escala respeitando as regras obrigatórias e tenta cobrir o mínimo de cada setor;
   dá para manter o que já foi preenchido e desfazer a geração. Os 14 dias antes do período (histórico) entram na conta.

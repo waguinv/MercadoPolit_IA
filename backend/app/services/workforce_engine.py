@@ -135,8 +135,8 @@ def generate(
     for person in people:
         setores = [s for s in {person.sector_id, *person.skills} if s in active_sectors]
         for d in days:
-            if person.contract_on(d) is None:
-                continue
+            if person.contract_on(d) is None or d in person.leave:
+                continue  # sem vínculo ou afastado (férias, atestado...): não trabalha nem recebe folga
             rules = rules_on(d)
             fixo = fixos.get((person.id, d))
             opcoes: list[Any] = []
@@ -245,8 +245,10 @@ def generate(
                 and all(person.contract_on(d) is not None for d in lista)
             )
             if completa:
+                # Dia afastado (férias, atestado...) conta como dia do regime cumprido: não força o resto.
+                alvo = max(dias_regime - sum(1 for d in lista if d in person.leave), 0)
                 falta = m.new_int_var(0, 7, "")
-                m.add(falta >= dias_regime - total)
+                m.add(falta >= alvo - total)
                 custo.append(PESO_DIA_REGIME * falta)
                 minutos = sum(
                     v * (((turnos[i].end - turnos[i].start) % 1440 or 1440) - turnos[i].break_minutes)

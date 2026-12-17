@@ -116,7 +116,7 @@ export interface Lacuna {
 export interface Grade {
   schedule: Escala;
   days: { day: string; weekday: number; holiday: string | null; latest_end_minute: number | null }[];
-  people: { id: string; full_name: string; job_title: string; sector_id: string; skill_sector_ids: string[]; regime: string | null; weekly_minutes: number | null }[];
+  people: { id: string; full_name: string; job_title: string; sector_id: string; skill_sector_ids: string[]; regime: string | null; weekly_minutes: number | null; leave?: Record<string, string> }[];
   sectors: Setor[];
   shifts: Turno[];
   cells: Celula[];
@@ -193,3 +193,21 @@ export const RESULTADO_MOTOR: Record<Geracao["status"], string> = {
   sem_tempo: "O tempo acabou",
   erro: "O motor recusou os dados",
 };
+
+/** Férias e afastamentos: a pessoa fica fora da escala e o ponto não cobra esses dias. */
+export type TipoAfastamento = "ferias" | "ferias_adiantadas" | "atestado" | "licenca" | "outro";
+export const AFASTAMENTO: Record<TipoAfastamento, { nome: string; sigla: string }> = {
+  ferias: { nome: "Férias", sigla: "FÉR" },
+  ferias_adiantadas: { nome: "Férias adiantadas", sigla: "FÉR" },
+  atestado: { nome: "Atestado médico", sigla: "ATE" },
+  licenca: { nome: "Licença", sigla: "LIC" },
+  outro: { nome: "Outro afastamento", sigla: "AFA" },
+};
+export const afastamento = (tipo: string) => AFASTAMENTO[tipo as TipoAfastamento] ?? AFASTAMENTO.outro;
+export interface Afastamento {
+  id: string; employee_id: string; kind: TipoAfastamento; starts_on: string; ends_on: string; days: number;
+  advance_days_deducted: number; note: string | null; cancelled_at: string | null; cancel_reason: string | null; created_at: string;
+}
+export interface Afastamentos {
+  leaves: Afastamento[]; advance_days_taken: number; advance_days_deducted: number; advance_days_pending: number; warnings: string[];
+}

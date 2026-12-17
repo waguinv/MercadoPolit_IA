@@ -99,6 +99,8 @@ def _vazio(
 def _previsto(c: wc.Cell | None) -> tuple[str, int]:
     if c is None:
         return "Sem escala publicada", 0
+    if c.kind == "afastamento":
+        return c.shift_code or "Afastamento", 0
     if c.kind != "turno":
         return "Folga", 0
     ini = c.start or 0

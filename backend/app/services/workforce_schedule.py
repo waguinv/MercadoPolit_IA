@@ -223,6 +223,10 @@ def _schedule(db: Session, user: User, schedule_id: UUID) -> WfSchedule:
     return _own(user, db.get(WfSchedule, schedule_id), "Escala")
 
 
+# Afastamentos lidos antes do início: cobre a janela de histórico (dias seguidos, descanso e domingos).
+LEAVE_HISTORY_DAYS = 60
+
+
 def _people(
     db: Session, s: WfSchedule
 ) -> tuple[list[WfEmployee], dict[UUID, wc.Person], dict[UUID, WfContract]]:
@@ -245,12 +249,14 @@ def _people(
     skills: dict[UUID, set[UUID]] = {}
     for sk in db.scalars(select(WfEmployeeSkill).where(WfEmployeeSkill.employee_id.in_(list(by_emp)))):
         skills.setdefault(sk.employee_id, set()).add(sk.sector_id)
+    afastados = base.leave_days(db, s.store_id, s.starts_on - timedelta(days=LEAVE_HISTORY_DAYS), s.ends_on)
     people = {
         eid: wc.Person(
             eid,
             emps[eid].sector_id,
             skills.get(eid, set()),
             [wc.Contract(c.starts_on, c.ends_on, c.regime, c.weekly_minutes) for c in cs],
+            afastados.get(eid, {}),
         )
         for eid, cs in by_emp.items()
     }
@@ -535,6 +541,7 @@ def grid(db: Session, user: User, schedule_id: UUID) -> sc.GridOut:
                 skill_sector_ids=sorted(ctx.people[e.id].skills, key=str),
                 regime=ctx.shown[e.id].regime,
                 weekly_minutes=ctx.shown[e.id].weekly_minutes,
+                leave=ctx.people[e.id].leave,
             )
             for e in emps
         ],

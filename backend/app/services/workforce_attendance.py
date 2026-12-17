@@ -377,7 +377,10 @@ def _situacao(dia: _Dia, p: _Pessoa) -> None:
     faltas = [o for o in p.occs if o.kind in FALTAS]
     if c is None or c.kind != "turno":
         p.status = "sem_turno"
-        p.text = "Marcou ponto sem turno na escala publicada." if p.punches else "Folga."
+        if c is not None and c.kind == "afastamento":
+            p.text = f"{c.shift_code or 'Afastamento'}." + (" Marcou ponto mesmo assim." if p.punches else "")
+        else:
+            p.text = "Marcou ponto sem turno na escala publicada." if p.punches else "Folga."
         return
     ini = c.start or 0
     fim = ini + c.span
@@ -448,6 +451,10 @@ def _carregar(db: Session, store: Store, day: date) -> _Dia:
     now_min = _minuto(store, agora(), day) if day == hoje else None
     pub = _published_on(db, store.id, day)
     cells = _cells_of(pub[1], day) if pub else {}
+    # Afastamento lançado (férias, atestado...) vale sobre a escala publicada: o ponto não cobra esse dia.
+    for emp_id, dias in base.leave_days(db, store.id, day, day).items():
+        rotulo = base.LEAVE_LABEL.get(dias[day], "Afastamento")
+        cells[emp_id] = wc.Cell(emp_id, day, "afastamento", shift_code=rotulo)
     emps = {e.id: e for e in db.scalars(select(WfEmployee).where(WfEmployee.store_id == store.id))}
     sectors = {s.id: s.name for s in db.scalars(select(WfSector).where(WfSector.store_id == store.id))}
     demands = [

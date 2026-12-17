@@ -361,6 +361,7 @@ class GridPerson(BaseModel):
     skill_sector_ids: list[UUID]
     regime: str | None
     weekly_minutes: int | None
+    leave: dict[date, str] = {}  # dia -> tipo de afastamento (férias, atestado...)
 
 
 class IssueOut(BaseModel):
@@ -397,6 +398,7 @@ class SummaryOut(BaseModel):
     worked_minutes: int
     sundays_worked: int
     sundays_off: int
+    leave_days: int = 0
 
 
 class ReportOut(BaseModel):
@@ -925,3 +927,51 @@ class IndicatorsOut(BaseModel):
     totals: TimesheetTotals
     sectors: list[SectorIndicators]
     notes: list[str]
+
+
+# ---------- férias e afastamentos ----------
+
+LeaveKind = Literal["ferias", "ferias_adiantadas", "atestado", "licenca", "outro"]
+
+
+class LeaveCreate(BaseModel):
+    client_request_id: RequestId
+    kind: LeaveKind
+    starts_on: date
+    ends_on: date
+    advance_days_deducted: Annotated[int, Field(ge=0, le=60)] = 0
+    note: Annotated[str, Field(max_length=300)] | None = None
+
+
+class LeaveCancel(BaseModel):
+    reason: Annotated[str, Field(min_length=3, max_length=300)]
+
+
+class LeaveOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: UUID
+    employee_id: UUID
+    kind: str
+    starts_on: date
+    ends_on: date
+    days: int
+    advance_days_deducted: int
+    note: str | None
+    cancelled_at: datetime | None
+    cancel_reason: str | None
+    created_at: datetime
+
+
+class LeavesOut(BaseModel):
+    leaves: list[LeaveOut]
+    advance_days_taken: int
+    advance_days_deducted: int
+    advance_days_pending: int
+    warnings: list[str] = []
+
+
+class StoreLeaveOut(BaseModel):
+    employee_id: UUID
+    kind: str
+    starts_on: date
+    ends_on: date
