@@ -53,6 +53,11 @@ class Person:
     fixed_day_off: int | None = None
     # Banco de folgas de feriado: cada feriado trabalhado antes do período com a folga ainda não tirada.
     holiday_bank: list[date] = field(default_factory=list)
+    fixed_day_off_2: int | None = None  # segunda folga fixa (opcional)
+
+    def folgas_fixas(self) -> set[int]:
+        """Dias da semana de folga fixa (0 = segunda ... 6 = domingo)."""
+        return {d for d in (self.fixed_day_off, self.fixed_day_off_2) if d is not None}
 
     def contract_on(self, day: date) -> Contract | None:
         for c in self.contracts:
@@ -392,17 +397,17 @@ def _person(
                 s.sundays_off += 1
     s.empty_days = len(empty)
     # Combinado fixo da pessoa: preferência da loja, alerta (o gestor pode abrir exceção).
+    fixas = person.folgas_fixas()
     em_folga_fixa = [
         d for d in days
-        if person.fixed_day_off is not None and d.weekday() == person.fixed_day_off
-        and grid.get(d) is not None and grid[d].kind == "turno"
+        if d.weekday() in fixas and grid.get(d) is not None and grid[d].kind == "turno"
     ]
     if em_folga_fixa:
+        nomes = " e ".join(_DIA_SEMANA[i] for i in sorted({d.weekday() for d in em_folga_fixa}))
         add(
             "combinado_folga_fixa",
             ALERTA,
-            f"Trabalha no dia da folga fixa ({_DIA_SEMANA[person.fixed_day_off]}): "  # type: ignore[index]
-            + ", ".join(dm(d) for d in em_folga_fixa[:6]),
+            f"Trabalha no dia da folga fixa ({nomes}): " + ", ".join(dm(d) for d in em_folga_fixa[:6]),
             em_folga_fixa[0],
         )
     fora_do_turno = [
@@ -607,7 +612,12 @@ def _person(
     # Combinado da loja: dois domingos seguidos de folga (férias e afastamentos não contam como folga).
     folgas_dom = [d for d in ext_days if d.weekday() == 6 and d in grid and grid[d].kind in DESCANSO]
     for d1, d2 in zip(folgas_dom, folgas_dom[1:], strict=False):
-        if d2 >= inicio and (d2 - d1).days == 7 and rules_on(d2)["domingo_folga_nao_seguida"]:
+        if (
+            d2 >= inicio
+            and (d2 - d1).days == 7
+            and rules_on(d2)["domingo_folga_nao_seguida"]
+            and 6 not in fixas  # quem tem folga fixa no domingo (acordo com a empresa) fica fora da regra
+        ):
             add(
                 "domingo_folga_nao_seguida",
                 OBRIGATORIA,

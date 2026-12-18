@@ -186,7 +186,7 @@ def generate(
                 m.add(v == 1)
                 x[(person.id, d, idx, fixo.sector_id)] = v  # type: ignore[index]
                 opcoes.append(v)
-            elif fixo is None and d.weekday() != person.fixed_day_off:
+            elif fixo is None and d.weekday() not in person.folgas_fixas():
                 for i, sh in enumerate(shifts):
                     if turno_fixo is not None and sh.id != turno_fixo:
                         continue
@@ -317,7 +317,8 @@ def generate(
             return None if (pid, d) not in work else 1 - work[(pid, d)]
 
         for a, b in zip(domingos, domingos[1:], strict=False):
-            if b < starts_on or not rules_on(b)["domingo_folga_nao_seguida"]:
+            # Folga fixa no domingo (acordo com a empresa) fica fora da regra.
+            if b < starts_on or not rules_on(b)["domingo_folga_nao_seguida"] or 6 in person.folgas_fixas():
                 continue
             fa, fb = folga_dom(a), folga_dom(b)
             if fa is None or fb is None:

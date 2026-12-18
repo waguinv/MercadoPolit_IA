@@ -62,6 +62,8 @@ class WfEmployee(IdMixin, TimestampMixin, Base):
         Uuid, ForeignKey("wf_shift_templates.id", name="fk_wf_employees_fixed_shift_id"), nullable=True
     )
     fixed_day_off: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Segunda folga fixa (opcional), ex.: acordo de folga no domingo e na terça.
+    fixed_day_off_2: Mapped[int | None] = mapped_column(Integer, nullable=True)
     client_request_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
 

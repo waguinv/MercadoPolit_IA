@@ -92,6 +92,7 @@ class EmployeeUpdate(BaseModel):
     # Combinado fixo: enviar null tira o combinado.
     fixed_shift_id: UUID | None = None
     fixed_day_off: Annotated[int, Field(ge=0, le=6)] | None = None
+    fixed_day_off_2: Annotated[int, Field(ge=0, le=6)] | None = None
     _s = field_validator("full_name", "job_title")(_strip)
 
 
@@ -119,6 +120,7 @@ class EmployeeOut(BaseModel):
     fixed_shift_id: UUID | None = None
     fixed_shift_code: str | None = None
     fixed_day_off: int | None = None
+    fixed_day_off_2: int | None = None
     contracts: list[ContractOut] = []
     warnings: list[Problem] = []
 

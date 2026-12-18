@@ -194,16 +194,23 @@ function Combinado({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promi
   const [folga, setFolga] = useState(pessoa.fixed_day_off == null ? "" : String(pessoa.fixed_day_off));
   const atual = pessoa.fixed_shift_id ?? "";
   const folgaAtual = pessoa.fixed_day_off == null ? "" : String(pessoa.fixed_day_off);
+  const [folga2, setFolga2] = useState(pessoa.fixed_day_off_2 == null ? "" : String(pessoa.fixed_day_off_2));
+  const folga2Atual = pessoa.fixed_day_off_2 == null ? "" : String(pessoa.fixed_day_off_2);
+  const diasFolga = [pessoa.fixed_day_off, pessoa.fixed_day_off_2]
+    .filter((d): d is number => d != null)
+    .map((d) => `${d >= 5 ? "aos" : "às"} ${DIA_LONGO[d]}s`);
   const partes = [
     pessoa.fixed_shift_code ? `turno ${pessoa.fixed_shift_code}` : null,
-    pessoa.fixed_day_off != null ? `folga ${pessoa.fixed_day_off >= 5 ? "aos" : "às"} ${DIA_LONGO[pessoa.fixed_day_off]}s` : null,
+    diasFolga.length ? `folga ${diasFolga.join(" e ")}` : null,
   ].filter(Boolean);
+  const mudou = turno !== atual || folga !== folgaAtual || folga2 !== folga2Atual;
   const ativos = turnos.data?.filter((t) => t.is_active || t.id === atual) ?? [];
   return (
     <Secao marca="relogio" titulo="Turno e folga fixos" resumo={partes.length ? partes.join(" · ") : "Sem combinado fixo"}>
       <p className="muted small">
         Para quem tem horário combinado. Ao gerar a escala, a pessoa só recebe este turno (no setor principal) e sempre folga
         neste dia. A outra folga da semana o sistema escolhe, mantendo o mínimo de pessoas em cada setor e o domingo alternado.
+        Se houver acordo de duas folgas fixas na semana, preencha também a segunda.
       </p>
       <label>
         Turno fixo
@@ -221,11 +228,21 @@ function Combinado({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promi
           {DIA_LONGO.map((d, i) => <option key={i} value={i}>{d}</option>)}
         </select>
       </label>
+      {(folga !== "" || folga2 !== "") && (
+        <label>
+          Segunda folga fixa
+          <select value={folga2} disabled={!editar} onChange={(e) => setFolga2(e.target.value)}>
+            <option value="">Sem segunda folga fixa (o sistema escolhe)</option>
+            {DIA_LONGO.map((d, i) => <option key={i} value={i} disabled={String(i) === folga}>{d}</option>)}
+          </select>
+        </label>
+      )}
       {acao.erro && <ErrorBox message={acao.erro} />}
       {editar && (
-        <button className="primary" disabled={acao.ocupado || (turno === atual && folga === folgaAtual)} onClick={() => void acao.rodar(async () => {
+        <button className="primary" disabled={acao.ocupado || !mudou} onClick={() => void acao.rodar(async () => {
           await api(`/workforce/employees/${pessoa.id}`, {
-            method: "PATCH", body: { fixed_shift_id: turno || null, fixed_day_off: folga === "" ? null : Number(folga) },
+            method: "PATCH", body: { fixed_shift_id: turno || null, fixed_day_off: folga === "" ? null : Number(folga),
+              fixed_day_off_2: folga2 === "" || folga2 === folga ? null : Number(folga2) },
           });
           await aoSalvar();
         })}>Salvar combinado</button>

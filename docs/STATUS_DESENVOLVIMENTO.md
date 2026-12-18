@@ -1428,4 +1428,17 @@ cores diferentes para FF e FG.
 **Verificado:** `tests/test_workforce_domingo_folga.py` (3 testes). Quebrado de propósito: sem a regra no gerador e sem a regra
 no validador, um teste falha em cada caso; restaurado. `ruff` limpo, `pytest` 434 passaram / 16 ignorados, `npm run build`, `npm test` 99.
 
-**NÃO verificado:** as cores no navegador e a regra ligada no Cristal (feitos em produção depois da implantação).
+**Verificado em produção (9720b00):** regra ligada no Cristal (só a loja, desde 18/12/2026); grade com coluna de feriado em
+vermelho claro, FG cinza e FER vermelho, vista no navegador em tamanho de celular.
+
+## Segunda folga fixa e domingo fixo fora da regra dos domingos (2026-12-18)
+Pedido do dono: uma pessoa do Cristal folga domingo e terça por acordo com a empresa.
+- Migração `0025`: coluna opcional `wf_employees.fixed_day_off_2` (só acrescenta; nada é apagado nem transformado).
+- Ficha da pessoa: campo "Segunda folga fixa". O gerador não põe turno em nenhum dos dois dias; o alerta de folga fixa vale para os dois.
+- Quem tem folga fixa no domingo fica fora da regra "nunca folgar dois domingos seguidos" (gerador e validador).
+
+**Verificado:** 2 testes novos em `tests/test_workforce_domingo_folga.py`. Quebrado de propósito: sem a exceção no validador e com o
+gerador olhando só a primeira folga fixa, cada teste falha; restaurado. `ruff` limpo, `pytest` 436 passaram / 16 ignorados,
+`alembic upgrade head` + `check` + `downgrade -1` + `upgrade head`, `npm run build`, `npm test` 99.
+
+**NÃO verificado:** a ficha nova no navegador e a escala do Cristal gerada de novo (feitas em produção depois da implantação).

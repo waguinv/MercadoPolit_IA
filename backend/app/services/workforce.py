@@ -305,7 +305,7 @@ def update_employee(db: Session, actor: User, employee_id: UUID, data: sc.Employ
     skills = changes.pop("skill_sector_ids", None)
     if "payroll_code" in changes:
         changes["payroll_code"] = changes["payroll_code"] or None
-    anulaveis = {"payroll_code", "fixed_shift_id", "fixed_day_off"}
+    anulaveis = {"payroll_code", "fixed_shift_id", "fixed_day_off", "fixed_day_off_2"}
     changes = {k: v for k, v in changes.items() if v is not None or k in anulaveis}
     if changes.get("fixed_shift_id") is not None:
         turno = db.get(WfShiftTemplate, changes["fixed_shift_id"])
@@ -472,6 +472,7 @@ def employee_view(
         fixed_shift_id=emp.fixed_shift_id,
         fixed_shift_code=fixo.code if fixo else None,
         fixed_day_off=emp.fixed_day_off,
+        fixed_day_off_2=emp.fixed_day_off_2,
         contracts=[sc.ContractOut.model_validate(c) for c in contracts] if with_history else [],
         warnings=[sc.Problem(rule=p.rule, severity=p.severity, message=p.message) for p in (warnings or [])],
     )

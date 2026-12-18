@@ -12,7 +12,7 @@ export interface Pessoa {
   skills: { id: string; name: string }[]; payroll_code: string | null; is_active: boolean;
   current_contract: Vinculo | null; contracts: Vinculo[]; warnings: Problema[]; user_id?: string | null;
   /** Combinado fixo: turno e dia da semana de folga (0 = segunda ... 6 = domingo). */
-  fixed_shift_id?: string | null; fixed_shift_code?: string | null; fixed_day_off?: number | null;
+  fixed_shift_id?: string | null; fixed_shift_code?: string | null; fixed_day_off?: number | null; fixed_day_off_2?: number | null;
 }
 export interface Turno {
   id: string; store_id: string; code: string; name: string; start_minute: number; end_minute: number;

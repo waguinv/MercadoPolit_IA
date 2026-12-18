@@ -264,6 +264,7 @@ def _people(
             codigos.get(emps[eid].fixed_shift_id),  # type: ignore[arg-type]
             emps[eid].fixed_day_off,
             banco.get(eid, []),
+            emps[eid].fixed_day_off_2,
         )
         for eid, cs in by_emp.items()
     }
