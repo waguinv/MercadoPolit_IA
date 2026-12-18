@@ -36,6 +36,19 @@ export interface Regra {
 /** Ler as telas do módulo: administrador, gerente, auditor e DP. Alterar: administrador, gerente e DP. */
 export const podeVerEscalas = (u: User) => ["admin", "manager", "auditor", "hr"].includes(u.role);
 export const podeEditarEscalas = (u: User) => ["admin", "manager", "hr"].includes(u.role);
+/** Aprovar folga de feriado trabalhado: o gerente da loja (ou o administrador). */
+export const podeAprovarFolgaFeriado = (u: User) => ["admin", "manager"].includes(u.role);
+
+/** Banco de feriados: horas ganhas trabalhando em feriado e horas tiradas de folga. */
+export type LancamentoBanco = {
+  day: string; kind: "feriado" | "folga"; holiday_name: string | null; minutes: number; published: boolean;
+  approved: boolean | null;
+};
+export type PessoaBanco = {
+  employee_id: string; full_name: string; balance_minutes: number; balance_days: number;
+  planned_balance_minutes: number; planned_balance_days: number; pending_approval: number; entries: LancamentoBanco[];
+};
+export type BancoFeriados = { store_id: string; people: PessoaBanco[] };
 
 /** 528 → "08:48" */
 export function hhmm(min: number): string {
@@ -108,6 +121,7 @@ export interface Celula {
   employee_id: string; day: string; kind: "turno" | "folga" | "compensa"; shift_code: string | null; sector_id: string | null;
   start_minute: number | null; end_minute: number | null; break_minutes: number | null; break_start_minute: number | null;
   locked?: boolean;
+  approved?: boolean; // folga de feriado aprovada pelo gerente
 }
 export interface Conflito {
   rule: string; severity: string; message: string; employee_id: string | null; day: string | null; sector_id: string | null;

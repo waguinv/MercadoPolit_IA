@@ -1442,3 +1442,29 @@ gerador olhando só a primeira folga fixa, cada teste falha; restaurado. `ruff` 
 `alembic upgrade head` + `check` + `downgrade -1` + `upgrade head`, `npm run build`, `npm test` 99.
 
 **NÃO verificado:** a ficha nova no navegador e a escala do Cristal gerada de novo (feitas em produção depois da implantação).
+
+## Folga de feriado: 15 dias, aprovação do gerente e banco de feriados (2026-12-18)
+Pedido do dono: "as folgas de feriados trabalhado só pode ser dada a partir de 15 dias do feriado e com a aprovação do gestor
+[...] tem que controlar esse banco de horas para saber quem deve horas e quem está com horas a mais". Escolhas do dono:
+aprovação **uma a uma** e banco **só de feriados** (não compara as 42h da semana).
+- Regra da loja `folga_feriado_dias_minimos` (contagem, padrão 0 = sem mínimo): gerador e validador só aceitam a FF N dias
+  ou mais depois do feriado. Soma com "só na semana seguinte" quando as duas estão ligadas.
+- Regra da loja `folga_feriado_exige_aprovacao` (desligada por padrão): FF sem aprovação bloqueia a publicação.
+  Migração `0026`: `wf_assignments.approved_by/approved_at` (só acrescenta). Quem aprova: gerente ou administrador
+  (`POST /workforce/schedules/{id}/holiday-offs/review`, aprovar ou recusar; recusar deixa o dia em branco; auditado).
+  FF marcada pelo gerente já sai aprovada; marcada pelo RH ou posta pelo gerador espera. Gerar de novo mantém a aprovação
+  da FF que continua no mesmo dia; trocar o conteúdo da célula perde. Grade: FF pendente com borda tracejada, quadro
+  "Folgas de feriado aguardando o gerente" com Aprovar, Recusar e Aprovar todas; o painel do dia também aprova.
+- Tela nova **ESC-08 Banco de feriados** (`/escalas/banco-feriados`, aba nas Escalas; `GET /stores/{id}/workforce/holiday-bank`):
+  feriado trabalhado = crédito das horas trabalhadas no dia (sem intervalo); FF = débito de um dia do vínculo
+  (carga semanal ÷ 5 no 5x2, ÷ 6 no 6x1). Saldo só das escalas publicadas; rascunhos aparecem como previsão à parte.
+  Saldo positivo = a receber; negativo = deve horas. Filtros: a receber, devem, aguardando aprovação.
+
+**Verificado:** `tests/test_workforce_folga_feriado_aprovacao.py` (7 testes: padrão desligado, motor e validador dos 15 dias,
+validador da aprovação, fluxo do gerente com permissões e isolamento, gerar de novo mantém a aprovação, banco em horas).
+Quebrado de propósito: validador sem aprovação, validador sem mínimo, motor sem mínimo, revisão sem checar o gerente e
+geração perdendo a aprovação: cada caso derruba pelo menos um teste; restaurado. `ruff` limpo, `pytest` 443 passaram /
+16 ignorados, migração `0026` com upgrade + check + downgrade + upgrade, `npm run build`, `npm test` 99.
+
+**NÃO verificado:** as telas novas no navegador e as regras ligadas no Cristal (feitos em produção depois da implantação).
+

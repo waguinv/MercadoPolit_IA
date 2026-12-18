@@ -352,6 +352,7 @@ class CellOut(BaseModel):
     break_minutes: int | None
     break_start_minute: int | None
     locked: bool = False  # dia do histórico que vem de escala publicada
+    approved: bool = False  # folga de feriado aprovada pelo gerente
 
 
 class GridDay(BaseModel):
@@ -442,6 +443,45 @@ class GridOut(BaseModel):
 
 class VersionIn(BaseModel):
     version: int
+
+
+class HolidayBankEntry(BaseModel):
+    day: date
+    kind: Literal["feriado", "folga"]  # feriado trabalhado (crédito) | folga de feriado (débito)
+    holiday_name: str | None = None
+    minutes: int  # positivo = crédito; negativo = débito
+    published: bool  # False = está num rascunho (previsão)
+    approved: bool | None = None  # folga de feriado: aprovada pelo gerente
+
+
+class HolidayBankPerson(BaseModel):
+    employee_id: UUID
+    full_name: str
+    # Só escalas publicadas: positivo = a loja deve folga; negativo = a pessoa deve horas.
+    balance_minutes: int = 0
+    balance_days: int = 0
+    planned_balance_minutes: int = 0  # contando também os rascunhos
+    planned_balance_days: int = 0
+    pending_approval: int = 0
+    entries: list[HolidayBankEntry] = []
+
+
+class HolidayBankOut(BaseModel):
+    store_id: UUID
+    people: list[HolidayBankPerson]
+
+
+class CellKey(BaseModel):
+    employee_id: UUID
+    day: date
+
+
+class HolidayOffReview(BaseModel):
+    """Folgas de feriado trabalhado que o gerente aprova ou recusa (recusar deixa o dia em branco)."""
+
+    version: int
+    approve: Annotated[list[CellKey], Field(max_length=2000)] = []
+    reject: Annotated[list[CellKey], Field(max_length=2000)] = []
 
 
 class GenerateIn(BaseModel):

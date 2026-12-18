@@ -371,11 +371,16 @@ def generate(
             for d in days:
                 tiradas = tiradas + compensa.get((pid, d), 0)
                 if (pid, d) in compensa and not isinstance(compensa[(pid, d)], int):
-                    if rules_on(d)["folga_feriado_semana_seguinte"]:
-                        semana = wc.semana_n(d, week_start)
-                        prontas = [g for h, g in ganhos if wc.semana_n(h, week_start) < semana]
-                    else:
-                        prontas = [g for h, g in ganhos if h < d]
+                    regras = rules_on(d)
+                    semana = wc.semana_n(d, week_start)
+                    so_semana_seguinte = regras["folga_feriado_semana_seguinte"]
+                    minimo = max(1, regras["folga_feriado_dias_minimos"])
+                    prontas = [
+                        g
+                        for h, g in ganhos
+                        if (d - h).days >= minimo
+                        and (not so_semana_seguinte or wc.semana_n(h, week_start) < semana)
+                    ]
                     m.add(tiradas <= folga_manual + sum(prontas))
             sobra = m.new_int_var(0, len(days) + len(person.holiday_bank), "")
             m.add(sobra >= ganhas - tiradas)

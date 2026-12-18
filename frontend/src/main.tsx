@@ -20,6 +20,7 @@ import { ReturnPage } from "./features/returns/ReturnPage";
 import { ReturnsPage } from "./features/returns/ReturnsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { AutomacaoPage } from "./features/automacao/AutomacaoPage";
+import { BancoFeriadosPage } from "./features/escalas/BancoFeriadosPage";
 import { EquipePage } from "./features/escalas/EquipePage";
 import { EscalasPage } from "./features/escalas/EscalasPage";
 import { GradePage } from "./features/escalas/GradePage";
@@ -95,6 +96,7 @@ function App() {
       {podeVerEscalas(user) && <Route path="/escalas/hoje" element={<HojePage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/ocorrencias" element={<OcorrenciasPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe" element={<EquipePage />} />}
+      {podeVerEscalas(user) && <Route path="/escalas/banco-feriados" element={<BancoFeriadosPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/equipe/:employeeId" element={<PessoaPage />} />}
       {podeVerEscalas(user) && <Route path="/escalas/regras" element={<RegrasPage />} />}
       {podeVerContabilidade(user) && <Route path="/contabilidade" element={<PainelPage />} />}

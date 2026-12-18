@@ -483,6 +483,8 @@ button.pequeno.danger-text { border-color: color-mix(in srgb, var(--negativo) 40
 .celula--folga { background: var(--bg); color: var(--texto-2); }
 .celula--vazia { color: var(--texto-3); border-style: dashed; }
 .celula--compensa { background: color-mix(in srgb, var(--sobra) 14%, var(--card)); color: var(--sobra); border-color: color-mix(in srgb, var(--sobra) 40%, var(--card)); }
+/* FF aguardando o gerente: borda tracejada. */
+.celula--pendente { border-style: dashed; border-width: 2px; }
 .celula--fer { background: color-mix(in srgb, var(--negativo) 12%, var(--card)); color: var(--negativo); border-color: color-mix(in srgb, var(--negativo) 35%, var(--card)); }
 .grade__saldo small.banco { color: var(--so-institucional); font-weight: var(--fw-bold); }
 .celula--afastamento { background: var(--alerta-bg); color: var(--alerta); font-size: var(--fs-xs); }

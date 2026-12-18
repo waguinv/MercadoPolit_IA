@@ -40,6 +40,7 @@ export const TELAS: readonly Tela[] = [
   T("ESC-05", "/escalas/periodos/:scheduleId/publicar", "Conferir e publicar a escala", "Escalas"),
   T("ESC-06", "/minha-escala", "Minha escala", "Escalas"),
   T("ESC-07", "/escalas/periodos/:scheduleId/mural", "Mural da escala", "Escalas"),
+  T("ESC-08", "/escalas/banco-feriados", "Banco de feriados", "Escalas"),
   T("PON-01", "/ponto", "Marcar ponto", "Ponto"),
   T("PON-02", "/escalas/hoje", "Hoje: presença e cobertura do dia", "Ponto"),
   T("PON-03", "/escalas/ocorrencias", "Ocorrências de ponto", "Ponto"),

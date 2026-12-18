@@ -80,6 +80,7 @@ class Cell:
     break_minutes: int = 0
     break_start: int | None = None
     shift_code: str | None = None
+    approved: bool = False  # folga de feriado ("compensa") aprovada pelo gerente
 
     @property
     def span(self) -> int:
@@ -545,6 +546,8 @@ def _person(
     sem_saldo: list[date] = []
     fim_de_semana: list[date] = []
     mesma_semana: list[date] = []
+    cedo_demais: list[date] = []
+    sem_aprovacao: list[date] = []
     for d in days:
         cell = grid.get(d)
         if cell is None:
@@ -555,15 +558,23 @@ def _person(
             regras = rules_on(d)
             if regras["folga_feriado_dias_uteis"] and d.weekday() >= 5:
                 fim_de_semana.append(d)
+            if regras["folga_feriado_exige_aprovacao"] and not cell.approved:
+                sem_aprovacao.append(d)
             prontas = devidas
             if regras["folga_feriado_semana_seguinte"]:
-                prontas = [h for h in devidas if semana_n(h, week_start) < semana_n(d, week_start)]
+                prontas = [h for h in prontas if semana_n(h, week_start) < semana_n(d, week_start)]
+            na_semana = bool(prontas)
+            minimo = regras["folga_feriado_dias_minimos"]
+            if minimo:
+                prontas = [h for h in prontas if (d - h).days >= minimo]
             if prontas:
                 devidas.remove(prontas[0])
-            elif devidas:
-                mesma_semana.append(d)
-            else:
+            elif not devidas:
                 sem_saldo.append(d)
+            elif na_semana:
+                cedo_demais.append(d)
+            else:
+                mesma_semana.append(d)
     if fim_de_semana:
         add(
             "folga_feriado_dias_uteis",
@@ -579,6 +590,23 @@ def _person(
             "Folga do feriado na mesma semana do feriado (só a partir da semana seguinte): "
             + ", ".join(dm(d) for d in mesma_semana[:6]),
             mesma_semana[0],
+        )
+    if cedo_demais:
+        minimo = rules_on(cedo_demais[0])["folga_feriado_dias_minimos"]
+        add(
+            "folga_feriado_dias_minimos",
+            OBRIGATORIA,
+            f"Folga do feriado antes de {minimo} dias do feriado: "
+            + ", ".join(dm(d) for d in cedo_demais[:6]),
+            cedo_demais[0],
+        )
+    if sem_aprovacao:
+        add(
+            "folga_feriado_exige_aprovacao",
+            OBRIGATORIA,
+            "Folga do feriado aguardando aprovação do gerente: "
+            + ", ".join(dm(d) for d in sem_aprovacao[:6]),
+            sem_aprovacao[0],
         )
     if sem_saldo:
         add(

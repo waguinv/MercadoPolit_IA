@@ -302,6 +302,9 @@ class WfAssignment(IdMixin, TimestampMixin, Base):
     break_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     break_start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"))
+    # Folga de feriado ("compensa"): quem aprovou e quando (vazio = aguardando o gerente).
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 # ---------- etapa 6.4: assiduidade ----------

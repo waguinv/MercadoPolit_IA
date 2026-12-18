@@ -8,7 +8,7 @@ import type { RespostaIA } from "../../lib/assistente";
 import { useUser } from "../../lib/auth";
 import {
   chave, dataBR, DIA_CURTO, DIA_LONGO, diaMes, duracao, escalaEditavel, ESTADO_ESCALA, hhmm, hhmmFim,
-  podeEditarEscalas, RESULTADO_MOTOR, type Celula, type Conflito, type Geracao, type Grade, type MudancaCelula,
+  podeAprovarFolgaFeriado, podeEditarEscalas, RESULTADO_MOTOR, type Celula, type Conflito, type Geracao, type Grade, type MudancaCelula,
   afastamento,
 } from "../../lib/escalas";
 
@@ -115,7 +115,9 @@ function aplicarLocal(g: Grade, lista: MudancaCelula[]): Grade {
     const k = chave(m.employee_id, m.day);
     if (m.kind === "vazio") { cels.delete(k); continue; }
     const t = g.shifts.find((s) => s.id === m.shift_id);
+    const antes = cels.get(k);
     cels.set(k, {
+      approved: m.kind === "compensa" && antes?.kind === "compensa" ? antes.approved : undefined,
       employee_id: m.employee_id, day: m.day, kind: m.kind, shift_code: m.kind === "turno" ? t?.code ?? "?" : null,
       sector_id: m.sector_id ?? null, start_minute: t?.start_minute ?? null, end_minute: t?.end_minute ?? null,
       break_minutes: t?.break_minutes ?? null, break_start_minute: t?.break_start_minute ?? null,
@@ -149,6 +151,8 @@ export function GradePage() {
       {!grade ? (!erro && <Loading />) : (
         <>
           <Estado grade={grade} podeEditar={podeEditarEscalas(user)} ocupado={salvando} acao={acao} excluir={excluir} />
+          <AprovacaoFolgaFeriado grade={grade} podeAprovar={podeAprovarFolgaFeriado(user) && escalaEditavel(grade.schedule.status)}
+            ocupado={salvando} acao={acao} />
           <Resumo grade={grade} />
           {editar && <Gerador grade={grade} tentativa={tentativa} ocupado={salvando} acao={acao} />}
           {faltaHistorico && !historico && (
@@ -178,7 +182,12 @@ export function GradePage() {
           }} />
           {aberta && (
             <Detalhe grade={grade} emp={aberta.emp} dia={aberta.dia} editar={editar} aoFechar={() => setAberta(null)}
-              aoMudar={(m) => { mudar([m]); setAberta(null); }} />
+              aoMudar={(m) => { mudar([m]); setAberta(null); }}
+              aoRevisar={podeAprovarFolgaFeriado(user) && escalaEditavel(grade.schedule.status) && !salvando ? (aprovar) => {
+                const item = [{ employee_id: aberta.emp, day: aberta.dia }];
+                void acao("holiday-offs/review", aprovar ? { approve: item } : { reject: item });
+                setAberta(null);
+              } : undefined} />
           )}
           <Relatorio grade={grade} />
         </>
@@ -188,6 +197,51 @@ export function GradePage() {
 }
 
 type Acao = (caminho: string, corpo?: Record<string, unknown>) => Promise<void>;
+
+/** A loja exige aprovação do gerente para folga de feriado: o validador aponta as que ainda esperam. */
+const exigeAprovacao = (g: Grade) => g.report.issues.some((i) => i.rule === "folga_feriado_exige_aprovacao");
+const ffPendentes = (g: Grade) => (exigeAprovacao(g) ? g.cells.filter((c) => c.kind === "compensa" && !c.approved) : []);
+
+/** Folgas de feriado (FF) que o sistema ou o RH colocou e que esperam o gerente aprovar ou recusar. */
+function AprovacaoFolgaFeriado({ grade, podeAprovar, ocupado, acao }: {
+  grade: Grade; podeAprovar: boolean; ocupado: boolean; acao: Acao;
+}) {
+  const pendentes = ffPendentes(grade);
+  if (pendentes.length === 0) return null;
+  const nome = (id: string) => grade.people.find((p) => p.id === id)?.full_name ?? "";
+  const chaveDe = (c: Celula) => ({ employee_id: c.employee_id, day: c.day });
+  const ordenadas = [...pendentes].sort((a, b) => a.day.localeCompare(b.day) || nome(a.employee_id).localeCompare(nome(b.employee_id)));
+  return (
+    <Secao marca="bandeira" titulo="Folgas de feriado aguardando o gerente"
+      resumo={`${pendentes.length} folga(s) para aprovar`} aberta>
+      <p className="muted small">
+        A folga do feriado trabalhado (FF) só vale com a aprovação do gerente. Recusar deixa o dia em branco para escolher outro.
+        {!podeAprovar && " Só o gerente da loja ou o administrador aprova."}
+      </p>
+      {podeAprovar && (
+        <button className="primary pequeno fit" disabled={ocupado}
+          onClick={() => void acao("holiday-offs/review", { approve: pendentes.map(chaveDe) })}>
+          Aprovar todas ({pendentes.length})
+        </button>
+      )}
+      <ul className="plain stack-tight">
+        {ordenadas.map((c) => (
+          <li key={chave(c.employee_id, c.day)} className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
+            <span className="break">{DIA_CURTO[(new Date(`${c.day}T12:00:00`).getDay() + 6) % 7]} {dataBR(c.day)} · {nome(c.employee_id)}</span>
+            {podeAprovar && (
+              <span className="acoes">
+                <button className="pequeno" disabled={ocupado}
+                  onClick={() => void acao("holiday-offs/review", { approve: [chaveDe(c)] })}>Aprovar</button>
+                <button className="pequeno danger-text" disabled={ocupado}
+                  onClick={() => void acao("holiday-offs/review", { reject: [chaveDe(c)] })}>Recusar</button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Secao>
+  );
+}
 
 /** Faixa com o estado da escala e o próximo passo (publicar, corrigir, descartar a correção). */
 function Estado({ grade, podeEditar, ocupado, acao, excluir }: {
@@ -345,6 +399,7 @@ function Tabela({ grade, setor, historico, aoTocar }: {
     [grade.cells, grade.history],
   );
   const dias = historico ? [...grade.history_days.map((d) => ({ ...d, hist: true })), ...grade.days] : grade.days;
+  const pendenciaFF = exigeAprovacao(grade);
   const marcas = useMemo(() => {
     const m = new Map<string, "obrigatoria" | "alerta">();
     for (const i of grade.report.issues) {
@@ -396,8 +451,8 @@ function Tabela({ grade, setor, historico, aoTocar }: {
                   const af = p.leave?.[d.day];
                   return (
                     <td key={d.day} className={colunaDia(d)}>
-                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : af ? "celula--afastamento" : "celula--vazia"}${c?.kind === "folga" && !("hist" in d) && d.holiday ? " celula--fer" : ""}${m ? ` celula--${m}` : ""}`}
-                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${af && !c ? afastamento(af).nome.toLowerCase() : textoCelula(c, nomeSetor, !("hist" in d) && !!d.holiday)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
+                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : af ? "celula--afastamento" : "celula--vazia"}${c?.kind === "folga" && !("hist" in d) && d.holiday ? " celula--fer" : ""}${c?.kind === "compensa" && !c.approved && pendenciaFF ? " celula--pendente" : ""}${m ? ` celula--${m}` : ""}`}
+                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${af && !c ? afastamento(af).nome.toLowerCase() : textoCelula(c, nomeSetor, !("hist" in d) && !!d.holiday)}${c?.locked ? ", de escala publicada" : ""}${c?.kind === "compensa" && !c.approved && pendenciaFF ? ", aguardando aprovação do gerente" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
                         onClick={() => aoTocar(p.id, d.day)}>
                         {c ? sigla(c, !("hist" in d) && !!d.holiday) : af ? afastamento(af).sigla : "·"}
                         {outroSetor && <small>{nomeSetor(c.sector_id).slice(0, 3)}</small>}
@@ -449,8 +504,9 @@ function textoCelula(c: Celula | undefined, nomeSetor: (id: string | null) => st
   return `turno ${c.shift_code}, ${hhmm(c.start_minute ?? 0)} às ${hhmm(c.end_minute ?? 0)}, ${nomeSetor(c.sector_id)}`;
 }
 
-function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
+function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar, aoRevisar }: {
   grade: Grade; emp: string; dia: string; editar: boolean; aoFechar: () => void; aoMudar: (m: MudancaCelula) => void;
+  aoRevisar?: (aprovar: boolean) => void;
 }) {
   const pessoa = grade.people.find((p) => p.id === emp)!;
   const d = [...grade.history_days, ...grade.days].find((x) => x.day === dia)!;
@@ -488,6 +544,17 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
             ? "Dia de histórico que vem de uma escala publicada: para mudar, corrija aquela escala."
             : "Dia de histórico (antes do período): informe o que a pessoa fez, para o sistema contar dias seguidos, descanso e domingos."}
         </span>
+      )}
+      {c?.kind === "compensa" && exigeAprovacao(grade) && (
+        <div className={c.approved ? "notice" : "notice warn"}>
+          {c.approved ? "Folga do feriado aprovada pelo gerente." : "Folga do feriado aguardando aprovação do gerente."}
+          {!c.approved && aoRevisar && (
+            <div className="acoes">
+              <button className="pequeno primary" onClick={() => aoRevisar(true)}>Aprovar</button>
+              <button className="pequeno danger-text" onClick={() => aoRevisar(false)}>Recusar</button>
+            </div>
+          )}
+        </div>
       )}
       <ListaConflitos lista={conflitos} grade={grade} />
       {podeMudar && pessoa.leave?.[dia] && c && (

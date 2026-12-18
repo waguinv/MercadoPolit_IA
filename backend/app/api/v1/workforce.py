@@ -16,6 +16,7 @@ from app.schemas import workforce as sc
 from app.services import workforce as svc
 from app.services import workforce_adjustments as adj
 from app.services import workforce_attendance as att
+from app.services import workforce_bank as bank
 from app.services import workforce_leaves as lv
 from app.services import workforce_publish as pub
 from app.services import workforce_schedule as sched
@@ -118,6 +119,11 @@ def cancel_leave(leave_id: UUID, body: sc.LeaveCancel, db: DbSession, actor: Wri
 
 
 # ---------- turnos ----------
+
+
+@router.get("/stores/{store_id}/workforce/holiday-bank", response_model=sc.HolidayBankOut)
+def holiday_bank(store_id: UUID, db: DbSession, user: Reader):
+    return _run(bank.holiday_bank_report, db, user, store_id)
 
 
 @router.get("/stores/{store_id}/workforce/shifts", response_model=list[sc.ShiftOut])
@@ -343,6 +349,12 @@ def reopen(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer):
 @router.post("/workforce/schedules/{schedule_id}/discard", response_model=sc.GridOut)
 def discard(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer):
     _run(pub.discard, db, actor, schedule_id, body)
+    return _run(sched.grid, db, actor, schedule_id)
+
+
+@router.post("/workforce/schedules/{schedule_id}/holiday-offs/review", response_model=sc.GridOut)
+def review_holiday_offs(schedule_id: UUID, body: sc.HolidayOffReview, db: DbSession, actor: Writer):
+    _run(sched.review_holiday_offs, db, actor, schedule_id, body)
     return _run(sched.grid, db, actor, schedule_id)
 
 

@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.user import User
+from app.models.user import Role, User
 from app.models.workforce import (
     WfAssignment,
     WfContract,
@@ -333,7 +333,12 @@ def _cell_of(a: WfAssignment) -> wc.Cell:
         a.break_minutes or 0,
         a.break_start_minute,
         a.shift_code,
+        a.kind == "compensa" and a.approved_at is not None,
     )
+
+
+# Quem aprova folga de feriado trabalhado: o gerente da loja (ou o administrador).
+APROVAM_FOLGA_FERIADO = (Role.ADMIN, Role.MANAGER)
 
 
 EDITAVEIS = ("rascunho", "em_correcao")
@@ -351,6 +356,7 @@ def cell_json(c: wc.Cell) -> dict[str, Any]:
         "end_minute": c.end,
         "break_minutes": c.break_minutes,
         "break_start_minute": c.break_start,
+        "approved": c.approved,
     }
 
 
@@ -365,6 +371,7 @@ def cell_from_json(d: dict[str, Any]) -> wc.Cell:
         d.get("break_minutes") or 0,
         d.get("break_start_minute"),
         d.get("shift_code"),
+        bool(d.get("approved")),
     )
 
 
@@ -531,6 +538,7 @@ def _cell_out(c: wc.Cell, locked: bool = False) -> sc.CellOut:
         break_minutes=c.break_minutes if c.kind == "turno" else None,
         break_start_minute=c.break_start,
         locked=locked,
+        approved=c.approved,
     )
 
 
@@ -748,11 +756,21 @@ def update_cells(db: Session, actor: User, schedule_id: UUID, data: sc.CellsUpda
                 )
             db.add(a)
         a.updated_by = actor.id
+        era_folga_feriado = a.kind == "compensa"
         if ch.kind == "turno":
             sh = shifts[ch.shift_id]  # type: ignore[index]
             _fill(a, _template_cell(key[0], key[1], sh, ch.sector_id or people[key[0]].sector_id), sh.id)
         else:
             _fill(a, wc.Cell(key[0], key[1], ch.kind), None)
+        if not historico:
+            # Folga de feriado marcada pelo gerente já sai aprovada; a de outra pessoa espera por ele.
+            # A que já estava aprovada continua; qualquer outro conteúdo não tem aprovação.
+            if ch.kind != "compensa":
+                a.approved_by = a.approved_at = None
+            elif not (era_folga_feriado and a.approved_at is not None):
+                gerente = actor.role in APROVAM_FOLGA_FERIADO
+                a.approved_by = actor.id if gerente else None
+                a.approved_at = datetime.now(UTC) if gerente else None
     base._audit(
         db,
         actor,
@@ -774,7 +792,11 @@ def _replace(
     by_sig = {
         (t.code, t.start_minute, t.end_minute, t.break_minutes, t.break_start_minute): t.id for t in shifts
     }
+    # A folga de feriado que continua no mesmo dia da mesma pessoa mantém a aprovação do gerente.
+    aprovadas: dict[tuple[UUID, date], tuple[UUID | None, datetime | None]] = {}
     for a in db.scalars(select(WfAssignment).where(WfAssignment.schedule_id == s.id)):
+        if a.kind == "compensa" and a.approved_at is not None:
+            aprovadas[(a.employee_id, a.day)] = (a.approved_by, a.approved_at)
         db.delete(a)
     db.flush()
     for c in cells:
@@ -788,6 +810,8 @@ def _replace(
         )
         sig = (c.shift_code, c.start, c.end, c.break_minutes, c.break_start)
         _fill(a, c, by_sig.get(sig))  # type: ignore[arg-type]
+        if c.kind == "compensa" and (c.employee_id, c.day) in aprovadas:
+            a.approved_by, a.approved_at = aprovadas[(c.employee_id, c.day)]
         db.add(a)
 
 
@@ -862,6 +886,49 @@ def undo_generation(db: Session, actor: User, schedule_id: UUID, data: sc.Versio
     _lock(db, s, data.version, undo_cells=None, generation=None)
     _replace(db, s, cells, shifts, actor)
     base._audit(db, actor, "wf.schedule.generation_undone", "wf_schedule", s.id, version=data.version + 1)
+    db.commit()
+    db.refresh(s)
+    return s
+
+
+def review_holiday_offs(db: Session, actor: User, schedule_id: UUID, data: sc.HolidayOffReview) -> WfSchedule:
+    """O gerente aprova ou recusa folgas de feriado trabalhado da grade. Recusar deixa o dia em branco."""
+    if actor.role not in APROVAM_FOLGA_FERIADO:
+        raise ConflictError("Só o gerente da loja ou o administrador aprova folga de feriado.")
+    s = _schedule(db, actor, schedule_id)
+    _editable(s)
+    aprovar = {(x.employee_id, x.day) for x in data.approve}
+    recusar = {(x.employee_id, x.day) for x in data.reject}
+    if aprovar & recusar:
+        raise _violation("A mesma folga não pode ser aprovada e recusada ao mesmo tempo.")
+    if not aprovar and not recusar:
+        raise _violation("Escolha ao menos uma folga de feriado para aprovar ou recusar.")
+    celulas = {
+        (a.employee_id, a.day): a
+        for a in db.scalars(
+            select(WfAssignment).where(WfAssignment.schedule_id == s.id, WfAssignment.kind == "compensa")
+        )
+    }
+    faltam = (aprovar | recusar) - set(celulas)
+    if faltam:
+        _, dia = min(faltam, key=lambda k: k[1])
+        raise _violation(f"{dia:%d/%m}: não há folga de feriado nesta célula. Recarregue a grade e confira.")
+    _lock(db, s, data.version)
+    agora = datetime.now(UTC)
+    for key in aprovar:
+        celulas[key].approved_by, celulas[key].approved_at = actor.id, agora
+    for key in recusar:
+        db.delete(celulas[key])
+    base._audit(
+        db,
+        actor,
+        "wf.schedule.holiday_offs_reviewed",
+        "wf_schedule",
+        s.id,
+        approved=len(aprovar),
+        rejected=len(recusar),
+        version=data.version + 1,
+    )
     db.commit()
     db.refresh(s)
     return s
