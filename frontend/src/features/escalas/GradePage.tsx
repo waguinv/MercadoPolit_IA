@@ -369,7 +369,7 @@ function Tabela({ grade, setor, historico, aoTocar }: {
           <tr>
             <th className="grade__pessoa">Pessoa</th>
             {dias.map((d) => (
-              <th key={d.day} className={"hist" in d ? "grade__hist" : d.weekday === 6 ? "grade__dom" : d.holiday ? "grade__feriado" : undefined}
+              <th key={d.day} className={colunaDia(d)}
                 title={d.holiday ? `Feriado: ${d.holiday}` : d.latest_end_minute ? `Saída até ${hhmmFim(d.latest_end_minute)}` : DIA_LONGO[d.weekday]}>
                 <span>{DIA_CURTO[d.weekday]}</span>
                 <strong>{d.day.slice(8, 10)}</strong>
@@ -395,8 +395,8 @@ function Tabela({ grade, setor, historico, aoTocar }: {
                   const outroSetor = c?.kind === "turno" && c.sector_id !== p.sector_id;
                   const af = p.leave?.[d.day];
                   return (
-                    <td key={d.day} className={"hist" in d ? "grade__hist" : d.weekday === 6 ? "grade__dom" : undefined}>
-                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : af ? "celula--afastamento" : "celula--vazia"}${m ? ` celula--${m}` : ""}`}
+                    <td key={d.day} className={colunaDia(d)}>
+                      <button type="button" className={`celula ${c ? `celula--${c.kind}` : af ? "celula--afastamento" : "celula--vazia"}${c?.kind === "folga" && !("hist" in d) && d.holiday ? " celula--fer" : ""}${m ? ` celula--${m}` : ""}`}
                         aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${af && !c ? afastamento(af).nome.toLowerCase() : textoCelula(c, nomeSetor, !("hist" in d) && !!d.holiday)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
                         onClick={() => aoTocar(p.id, d.day)}>
                         {c ? sigla(c, !("hist" in d) && !!d.holiday) : af ? afastamento(af).sigla : "·"}
@@ -427,6 +427,13 @@ function Tabela({ grade, setor, historico, aoTocar }: {
       </table>
     </div>
   );
+}
+
+/** Fundo da coluna: feriado em vermelho bem claro (vale também no domingo), domingo em cinza. */
+function colunaDia(d: { weekday: number; holiday?: string | null } | { hist: true; weekday: number }): string | undefined {
+  if ("hist" in d) return "grade__hist";
+  if (d.holiday) return "grade__feriado";
+  return d.weekday === 6 ? "grade__dom" : undefined;
 }
 
 function sigla(c: Celula, feriado: boolean): string {

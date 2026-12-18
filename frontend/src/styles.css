@@ -463,6 +463,7 @@ button.pequeno.danger-text { border-color: color-mix(in srgb, var(--negativo) 40
 .grade__marca { font-size: 10px; color: var(--alerta); }
 .grade th.grade__feriado strong { color: var(--alerta); }
 .grade .grade__dom { background: var(--bg); }
+.grade .grade__feriado { background: color-mix(in srgb, var(--negativo) 8%, var(--card)); }
 .grade .grade__pessoa {
   position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; min-width: 118px; max-width: 132px;
   padding: var(--sp-1) var(--sp-2); border-right: 1px solid var(--borda); font-weight: var(--fw-bold); color: var(--so-institucional);
@@ -481,7 +482,8 @@ button.pequeno.danger-text { border-color: color-mix(in srgb, var(--negativo) 40
 .celula--turno { background: color-mix(in srgb, var(--so-verde) 18%, var(--card)); border-color: color-mix(in srgb, var(--so-verde) 45%, var(--card)); }
 .celula--folga { background: var(--bg); color: var(--texto-2); }
 .celula--vazia { color: var(--texto-3); border-style: dashed; }
-.celula--compensa { background: color-mix(in srgb, var(--so-institucional) 14%, var(--card)); color: var(--so-institucional); border-color: color-mix(in srgb, var(--so-institucional) 40%, var(--card)); }
+.celula--compensa { background: color-mix(in srgb, var(--sobra) 14%, var(--card)); color: var(--sobra); border-color: color-mix(in srgb, var(--sobra) 40%, var(--card)); }
+.celula--fer { background: color-mix(in srgb, var(--negativo) 12%, var(--card)); color: var(--negativo); border-color: color-mix(in srgb, var(--negativo) 35%, var(--card)); }
 .grade__saldo small.banco { color: var(--so-institucional); font-weight: var(--fw-bold); }
 .celula--afastamento { background: var(--alerta-bg); color: var(--alerta); font-size: var(--fs-xs); }
 .celula--alerta { box-shadow: inset 0 0 0 2px var(--alerta); }
@@ -515,6 +517,7 @@ a.botao.pequeno { min-height: 40px; padding: 0 var(--sp-3); font-size: var(--fs-
 .mural th, .mural td { border: 1px solid #999; padding: 2px 3px; text-align: center; }
 .mural th:first-child, .mural td:first-child { text-align: left; white-space: nowrap; }
 .mural .dom { background: #eee; }
+.mural .feriado-col { background: color-mix(in srgb, var(--negativo) 10%, #fff); }
 .mural__legenda { font-size: 12px; }
 .minha-escala li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--borda); }
 .minha-escala li.hoje { font-weight: var(--fw-bold); }

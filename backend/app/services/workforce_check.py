@@ -183,7 +183,7 @@ def periodo(days_from: date, days_to: date) -> list[date]:
 def history_window(rules: dict[str, Any]) -> int:
     """Dias antes do período que precisam ser conhecidos (dias seguidos, descanso e domingos)."""
     dias = max(1, int(rules["dias_seguidos_max"]))
-    if rules["domingo_folga_quinzenal"]:
+    if rules["domingo_folga_quinzenal"] or rules["domingo_folga_nao_seguida"]:
         dias = max(dias, 7)
     n = int(rules["domingo_folga_a_cada_semanas"])
     if n > 1:
@@ -602,6 +602,16 @@ def _person(
                 "domingo_folga_quinzenal",
                 OBRIGATORIA,
                 f"Trabalha nos domingos {dm(d1)} e {dm(d2)}: os domingos de folga precisam ser alternados.",
+                d2,
+            )
+    # Combinado da loja: dois domingos seguidos de folga (férias e afastamentos não contam como folga).
+    folgas_dom = [d for d in ext_days if d.weekday() == 6 and d in grid and grid[d].kind in DESCANSO]
+    for d1, d2 in zip(folgas_dom, folgas_dom[1:], strict=False):
+        if d2 >= inicio and (d2 - d1).days == 7 and rules_on(d2)["domingo_folga_nao_seguida"]:
+            add(
+                "domingo_folga_nao_seguida",
+                OBRIGATORIA,
+                f"Folga nos domingos {dm(d1)} e {dm(d2)}: a loja não aceita dois domingos seguidos de folga.",
                 d2,
             )
     for i in range(len(domingos)):

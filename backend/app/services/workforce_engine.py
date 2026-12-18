@@ -36,6 +36,7 @@ PESO_DOMINGO = 500  # por domingo de diferença entre quem mais e quem menos tra
 # Folgas em dias seguidos, quando a loja liga a regra: acima de tudo, mas sem tornar a geração impossível
 # quando as células mantidas já trazem duas folgas encostadas (o validador aponta e bloqueia a publicação).
 PESO_FOLGA_SEGUIDA = 10_000_000
+PESO_DOMINGO_FOLGA_SEGUIDO = 10_000_000  # dois domingos seguidos de folga (combinado da loja)
 # Feriado sem trabalho e folga de feriado não tomam o lugar de uma folga da semana (mesma prioridade).
 PESO_FERIADO_COMO_FOLGA = 10_000_000
 # Folga de feriado trabalhado ainda no banco: acima de um dia inteiro de cobertura, para o motor tirar a folga
@@ -308,6 +309,22 @@ def generate(
         for a, b in zip(domingos, domingos[1:], strict=False):
             if b >= starts_on and rules_on(b)["domingo_folga_quinzenal"]:
                 m.add(w_of(pid, a) + w_of(pid, b) <= 1)
+        # Combinado da loja: nunca dois domingos seguidos de folga (afastado ou sem vínculo não conta).
+        def folga_dom(d: date, pid: UUID = pid) -> Any:
+            if d < starts_on:
+                c = hist.get((pid, d))
+                return 1 if c is not None and c.kind in wc.DESCANSO else None
+            return None if (pid, d) not in work else 1 - work[(pid, d)]
+
+        for a, b in zip(domingos, domingos[1:], strict=False):
+            if b < starts_on or not rules_on(b)["domingo_folga_nao_seguida"]:
+                continue
+            fa, fb = folga_dom(a), folga_dom(b)
+            if fa is None or fb is None:
+                continue
+            duas = m.new_bool_var("")
+            m.add(duas >= fa + fb - 1)
+            custo.append(PESO_DOMINGO_FOLGA_SEGUIDO * duas)
         for k in range(len(domingos)):
             n = rules_on(domingos[k])["domingo_folga_a_cada_semanas"]
             seq = domingos[k : k + n]

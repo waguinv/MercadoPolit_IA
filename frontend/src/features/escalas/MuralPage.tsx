@@ -34,7 +34,7 @@ export function MuralPage() {
                     <tr>
                       <th>{s.name}</th>
                       {m.days.map((d) => (
-                        <th key={d.day} className={d.weekday === 6 ? "dom" : undefined}>
+                        <th key={d.day} className={d.holiday ? "feriado-col" : d.weekday === 6 ? "dom" : undefined}>
                           {DIA_CURTO[d.weekday]}<br />{d.day.slice(8, 10)}{d.holiday ? "*" : ""}
                         </th>
                       ))}
@@ -45,7 +45,7 @@ export function MuralPage() {
                       <tr key={p.name}>
                         <td>{p.name}</td>
                         {m.days.map((d) => (
-                          <td key={d.day} className={d.weekday === 6 ? "dom" : undefined}>{p.cells[d.day] ?? ""}</td>
+                          <td key={d.day} className={d.holiday ? "feriado-col" : d.weekday === 6 ? "dom" : undefined}>{p.cells[d.day] ?? ""}</td>
                         ))}
                       </tr>
                     ))}

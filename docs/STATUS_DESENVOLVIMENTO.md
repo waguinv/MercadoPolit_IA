@@ -1415,3 +1415,17 @@ com todas as FFs de segunda a sexta e nenhuma na semana do próprio feriado (a p
 **Defeito achado e corrigido:** a tela desistia do "Gerar escala" com 15 s (tempo padrão das chamadas), mesmo com "1 minuto"
 escolhido; o servidor terminava sozinho, mas a tela não mostrava o resultado até recarregar. Agora a tela espera o tempo pedido
 mais 45 s. **Verificado em produção (3f3a894):** geração de 60 s pela tela respondeu 200 e mostrou o resultado sem recarregar.
+
+## Domingos de folga não seguidos e cores da grade (2026-12-18)
+Pedidos do dono: "ninguém pode folgar dois domingos seguidos"; sombra vermelha clara nos feriados (como o cinza do domingo);
+cores diferentes para FF e FG.
+- Regra nova da loja `domingo_folga_nao_seguida` (empresa, obrigatória, **desligada por padrão**). Gerador: peso alto para dois
+  domingos seguidos de folga (conta o histórico; férias, afastamento e dia sem vínculo não contam como folga). Validador bloqueia.
+  Com ela ligada, o histórico pedido passa a ter pelo menos 7 dias.
+- Grade: coluna de feriado com fundo vermelho bem claro (vale também quando o feriado cai no domingo); FG continua cinza, FF passa
+  a azul (`--sobra`) e FER (feriado sem trabalho) a vermelho (`--negativo`). Mural de imprimir: coluna de feriado em vermelho claro.
+
+**Verificado:** `tests/test_workforce_domingo_folga.py` (3 testes). Quebrado de propósito: sem a regra no gerador e sem a regra
+no validador, um teste falha em cada caso; restaurado. `ruff` limpo, `pytest` 434 passaram / 16 ignorados, `npm run build`, `npm test` 99.
+
+**NÃO verificado:** as cores no navegador e a regra ligada no Cristal (feitos em produção depois da implantação).

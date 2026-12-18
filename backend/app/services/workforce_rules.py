@@ -137,6 +137,15 @@ CATALOG: tuple[RuleDef, ...] = (
         OBRIGATORIA,
     ),
     RuleDef(
+        "domingo_folga_nao_seguida",
+        "Nunca folgar dois domingos seguidos",
+        "bool",
+        False,
+        "empresa",
+        "Combinado da loja (desligado até a loja escolher)",
+        OBRIGATORIA,
+    ),
+    RuleDef(
         "feriado_exige_autorizacao",
         "Trabalho em feriado só com autorização em convenção coletiva",
         "bool",
