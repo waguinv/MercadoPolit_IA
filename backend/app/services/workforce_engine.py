@@ -7,7 +7,8 @@ Quem publica é o gestor.
 - Restrições obrigatórias são duras: o motor nunca as afrouxa. As combinações pessoa × dia × turno × setor
   permitidas são as que o próprio validador aceita na célula (vínculo, habilitação, turno, feriado, saída
   máxima na data); por cima delas: um turno por dia, descanso entre jornadas, dias seguidos, dias do regime
-  por semana e domingos, contando o histórico de antes do período.
+  por semana e domingos, contando o histórico de antes do período. Folgas em dias seguidos (combinado da loja)
+  pesam acima de tudo no objetivo, para nunca tornar a geração impossível.
 - Ordem de prioridade do objetivo: cobertura mínima → dias do regime cumpridos (carga) → menos horas além
   da carga → mesmo turno nos dias seguidos (estabilidade) → equilíbrio de domingos entre as pessoas.
 - Células "mantidas" (preenchidas à mão) entram fixas.
@@ -32,6 +33,9 @@ PESO_DIA_REGIME = 30_000  # por dia de trabalho que falta para o regime numa sem
 PESO_MINUTO_EXTRA = 2  # por minuto além da carga semanal do vínculo
 PESO_TROCA_TURNO = 300  # por troca de turno entre dois dias seguidos de trabalho
 PESO_DOMINGO = 500  # por domingo de diferença entre quem mais e quem menos trabalha aos domingos
+# Folgas em dias seguidos, quando a loja liga a regra: acima de tudo, mas sem tornar a geração impossível
+# quando as células mantidas já trazem duas folgas encostadas (o validador aponta e bloqueia a publicação).
+PESO_FOLGA_SEGUIDA = 10_000_000
 
 STATUS = {
     cp_model.OPTIMAL: "otima",
@@ -276,6 +280,24 @@ def generate(
             seq = domingos[k : k + n]
             if len(seq) == n and seq[-1] >= starts_on:
                 m.add(sum(w_of(pid, d) for d in seq) <= n - 1)
+
+        # Combinado da loja: duas folgas em dias seguidos.
+        for d in days:
+            ontem = d - timedelta(days=1)
+            if not rules_on(d)["folgas_nao_seguidas"] or (pid, d) not in work:
+                continue
+            if ontem < starts_on:
+                c = hist.get((pid, ontem))
+                if c is None or c.kind != "folga":
+                    continue
+                w_ontem: Any = 0
+            elif (pid, ontem) in work:
+                w_ontem = work[(pid, ontem)]
+            else:
+                continue  # sem vínculo ou afastado na véspera: não é folga
+            seguida = m.new_bool_var("")
+            m.add(seguida >= 1 - w_ontem - work[(pid, d)])
+            custo.append(PESO_FOLGA_SEGUIDA * seguida)
 
         # Estabilidade: troca de turno entre dois dias seguidos de trabalho.
         for d in days[1:]:

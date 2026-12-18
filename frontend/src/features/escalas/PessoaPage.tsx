@@ -196,7 +196,7 @@ function Combinado({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promi
   const folgaAtual = pessoa.fixed_day_off == null ? "" : String(pessoa.fixed_day_off);
   const partes = [
     pessoa.fixed_shift_code ? `turno ${pessoa.fixed_shift_code}` : null,
-    pessoa.fixed_day_off != null ? `folga às ${DIA_LONGO[pessoa.fixed_day_off]}s` : null,
+    pessoa.fixed_day_off != null ? `folga ${pessoa.fixed_day_off >= 5 ? "aos" : "às"} ${DIA_LONGO[pessoa.fixed_day_off]}s` : null,
   ].filter(Boolean);
   const ativos = turnos.data?.filter((t) => t.is_active || t.id === atual) ?? [];
   return (

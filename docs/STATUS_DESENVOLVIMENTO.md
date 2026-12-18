@@ -1334,3 +1334,22 @@ da semana); a 2ª folga da semana o sistema escolhe, mantendo a cobertura mínim
 
 ### NÃO verificado
 - Geração da escala real do Cristal com o combinado: feita em produção depois da implantação.
+
+## Folgas em dias não seguidos (2026-12-17)
+
+Pedido do dono para o Cristal: as duas folgas da semana nunca encostadas (ex.: quarta e quinta não). A folga fixa não muda; a
+segunda folga é o domingo alternado ou, na semana em que a pessoa trabalha no domingo, outro dia longe da folga fixa.
+- Nova regra no catálogo `folgas_nao_seguidas` (sim/não, origem "empresa", **desligada por padrão**: é combinado da loja,
+  não regra do produto). Liga-se na tela Regras da escala (ESC-02) com vigência, como as demais. Sem migração.
+- Validador: duas folgas em dias seguidos (inclusive a véspera do período, pelo histórico) viram conflito obrigatório.
+- Gerador: peso acima de tudo no objetivo (não restrição dura), para nunca tornar a geração impossível quando as células
+  mantidas à mão ou o domingo alternado obrigatório forçam folgas encostadas; nesses casos o validador aponta.
+- Ficha da pessoa: o resumo do combinado diz "folga aos sábados/domingos" (antes, "às").
+
+### Verificado por execução
+- `tests/test_workforce_folgas_seguidas.py` (4 testes). Quebrados de propósito, cada um falhou: gerador sem o peso, validador
+  sem a checagem. Código restaurado.
+- `ruff check .` limpo; `pytest -q` completo; `npm run build` e `npm test` verdes.
+
+### NÃO verificado
+- Ligar a regra no Cristal e gerar a escala real: feito em produção depois da implantação.

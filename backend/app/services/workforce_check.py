@@ -451,6 +451,25 @@ def _person(
                 d,
             )
 
+    # Combinado da loja: duas folgas em dias seguidos (ex.: quarta e quinta) não podem.
+    for ontem, d in zip(ext_days, ext_days[1:], strict=False):
+        a, b = grid.get(ontem), grid.get(d)
+        if (
+            d >= inicio
+            and a is not None
+            and b is not None
+            and a.kind == "folga"
+            and b.kind == "folga"
+            and rules_on(d)["folgas_nao_seguidas"]
+        ):
+            add(
+                "folgas_nao_seguidas",
+                wr.BY_KEY["folgas_nao_seguidas"].severity,
+                f"Folgas em dias seguidos: {DIAS[ontem.weekday()]} {dm(ontem)} e "
+                f"{DIAS[d.weekday()]} {dm(d)}.",
+                d,
+            )
+
     # Semanas completas: dias de trabalho do regime e carga semanal do vínculo.
     for semana in _weeks(days, week_start):
         contrato = person.contract_on(semana[0])

@@ -146,6 +146,15 @@ CATALOG: tuple[RuleDef, ...] = (
         OBRIGATORIA,
     ),
     RuleDef(
+        "folgas_nao_seguidas",
+        "Folgas em dias não seguidos (duas folgas nunca encostadas)",
+        "bool",
+        False,
+        "empresa",
+        "Combinado da loja (desligado até a loja escolher)",
+        OBRIGATORIA,
+    ),
+    RuleDef(
         "tolerancia_marcacao_min",
         "Tolerância por marcação",
         "minutes",
