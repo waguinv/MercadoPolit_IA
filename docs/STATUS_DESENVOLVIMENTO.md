@@ -1414,4 +1414,4 @@ com todas as FFs de segunda a sexta e nenhuma na semana do próprio feriado (a p
 
 **Defeito achado e corrigido:** a tela desistia do "Gerar escala" com 15 s (tempo padrão das chamadas), mesmo com "1 minuto"
 escolhido; o servidor terminava sozinho, mas a tela não mostrava o resultado até recarregar. Agora a tela espera o tempo pedido
-mais 45 s. **NÃO verificado:** a geração longa de novo pela tela depois dessa correção.
+mais 45 s. **Verificado em produção (3f3a894):** geração de 60 s pela tela respondeu 200 e mostrou o resultado sem recarregar.
