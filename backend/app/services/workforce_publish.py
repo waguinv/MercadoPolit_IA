@@ -13,13 +13,13 @@
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.organization import Store
 from app.models.user import Role, User
-from app.models.workforce import WfEmployee, WfSchedule, WfScheduleRevision, WfSector
+from app.models.workforce import WfAssignment, WfEmployee, WfSchedule, WfScheduleRevision, WfSector
 from app.schemas import workforce as sc
 from app.services import automation
 from app.services import workforce as base
@@ -193,6 +193,30 @@ def discard(db: Session, actor: User, schedule_id: UUID, data: sc.VersionIn) -> 
     db.commit()
     db.refresh(s)
     return s
+
+
+def delete_draft(db: Session, actor: User, schedule_id: UUID, data: sc.VersionIn) -> None:
+    """Exclui um rascunho que nunca foi publicado. Escala publicada (ou em correção) nunca é apagada."""
+    s = ws._schedule(db, actor, schedule_id)
+    publicada = db.scalar(
+        select(WfScheduleRevision.id).where(WfScheduleRevision.schedule_id == s.id).limit(1)
+    )
+    if s.status != "rascunho" or publicada is not None:
+        raise ConflictError("Só dá para excluir uma escala em rascunho que nunca foi publicada.")
+    ws._lock(db, s, data.version)
+    db.execute(delete(WfAssignment).where(WfAssignment.schedule_id == s.id))
+    db.execute(delete(WfSchedule).where(WfSchedule.id == s.id))
+    base._audit(
+        db,
+        actor,
+        "wf.schedule.draft_deleted",
+        "wf_schedule",
+        s.id,
+        store_id=str(s.store_id),
+        starts_on=s.starts_on.isoformat(),
+        ends_on=s.ends_on.isoformat(),
+    )
+    db.commit()
 
 
 def revisions(db: Session, user: User, schedule_id: UUID) -> sc.RevisionsOut:

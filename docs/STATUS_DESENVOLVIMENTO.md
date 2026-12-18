@@ -1380,3 +1380,16 @@ gerar a escala, e não há prazo, só aviso depois de 60 dias (regra `folga_feri
 ### NÃO verificado
 - Escala real do Cristal com o banco: gerada em produção depois da implantação.
 - Banco formado por escalas publicadas reais (até agora não há escala publicada no Cristal).
+
+## Excluir rascunho de escala (2026-12-18)
+Pedido do dono: apagar os rascunhos antigos depois de refazer a escala com a semana de domingo a sábado.
+- Botão "Excluir rascunho" na faixa de estado da grade (só para quem edita escalas), com confirmação; depois volta à lista.
+- Servidor (`POST /workforce/schedules/{id}/delete-draft`, com a versão da grade): só apaga escala em `rascunho` sem nenhuma
+  revisão publicada; publicada ou em correção responde 409. Apaga as células do rascunho e registra `wf.schedule.draft_deleted`
+  na auditoria (sem dados pessoais). Versão desatualizada responde 409.
+
+**Verificado:** `tests/test_workforce_excluir_rascunho.py` (3 testes: exclusão com células, versão velha, publicada e em correção
+recusadas, auditor 403, outra empresa 404). Quebrado de propósito: sem a checagem de estado e sem a trava de versão, um teste falha
+em cada caso; código restaurado. `ruff` limpo, `pytest` 429 passaram / 16 ignorados, `npm run build` e `npm test` (99) OK.
+
+**NÃO verificado:** o botão no navegador local; a conferência é feita em produção ao excluir os dois rascunhos antigos do Cristal.

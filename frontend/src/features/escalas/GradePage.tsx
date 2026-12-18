@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { AssistenteIA } from "../../components/AssistenteIA";
 import { ErrorBox, FilterChips, Loading, Secao, Shell } from "../../components/ui";
@@ -87,7 +87,22 @@ function useGrade(id: string) {
     }
   }, [id, carregar]);
 
-  return { grade, erro, salvando, mudar, acao, tentativa, recarregar: carregar };
+  /** Exclui o rascunho (só se nunca foi publicado). Devolve true quando apagou. */
+  const excluir = useCallback(async () => {
+    setSalvando(true);
+    try {
+      await api<void>(`/workforce/schedules/${id}/delete-draft`, { method: "POST", body: { version: versao.current } });
+      return true;
+    } catch (e) {
+      setErro(errorMessage(e));
+      await carregar().catch(() => undefined);
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  }, [id, carregar]);
+
+  return { grade, erro, salvando, mudar, acao, excluir, tentativa, recarregar: carregar };
 }
 
 /** Mostra a mudança na hora, antes da resposta do servidor (o relatório chega com a resposta). */
@@ -114,7 +129,7 @@ type Pincel = { tipo: "escolher" } | { tipo: "turno"; shiftId: string } | { tipo
 export function GradePage() {
   const { scheduleId } = useParams();
   const user = useUser();
-  const { grade, erro, salvando, mudar, acao, tentativa, recarregar } = useGrade(scheduleId!);
+  const { grade, erro, salvando, mudar, acao, excluir, tentativa, recarregar } = useGrade(scheduleId!);
   const [pincel, setPincel] = useState<Pincel>({ tipo: "escolher" });
   const [setorFiltro, setSetorFiltro] = useState("");
   const [historico, setHistorico] = useState(false);
@@ -131,7 +146,7 @@ export function GradePage() {
       {erro && <ErrorBox message={erro} retry={recarregar} />}
       {!grade ? (!erro && <Loading />) : (
         <>
-          <Estado grade={grade} podeEditar={podeEditarEscalas(user)} ocupado={salvando} acao={acao} />
+          <Estado grade={grade} podeEditar={podeEditarEscalas(user)} ocupado={salvando} acao={acao} excluir={excluir} />
           <Resumo grade={grade} />
           {editar && <Gerador grade={grade} tentativa={tentativa} ocupado={salvando} acao={acao} />}
           {faltaHistorico && !historico && (
@@ -173,8 +188,11 @@ export function GradePage() {
 type Acao = (caminho: string, corpo?: Record<string, unknown>) => Promise<void>;
 
 /** Faixa com o estado da escala e o próximo passo (publicar, corrigir, descartar a correção). */
-function Estado({ grade, podeEditar, ocupado, acao }: { grade: Grade; podeEditar: boolean; ocupado: boolean; acao: Acao }) {
+function Estado({ grade, podeEditar, ocupado, acao, excluir }: {
+  grade: Grade; podeEditar: boolean; ocupado: boolean; acao: Acao; excluir: () => Promise<boolean>;
+}) {
   const st = grade.schedule.status;
+  const navegar = useNavigate();
   const base = `/escalas/periodos/${grade.schedule.id}`;
   return (
     <section className={`card stack-tight estado-escala estado-escala--${st}`} aria-live="polite">
@@ -197,6 +215,13 @@ function Estado({ grade, podeEditar, ocupado, acao }: { grade: Grade; podeEditar
         )}
         <Link className="botao pequeno" to={`${base}/mural`}>Mural para imprimir</Link>
         {st === "publicada" && <Link className="botao pequeno" to={`${base}/publicar`}>Revisões</Link>}
+        {podeEditar && st === "rascunho" && (
+          <button className="pequeno danger-text" disabled={ocupado} onClick={() => {
+            const periodo = `${dataBR(grade.schedule.starts_on)} a ${dataBR(grade.schedule.ends_on)}`;
+            if (!window.confirm(`Excluir o rascunho de ${periodo}? Todas as células marcadas nele serão apagadas e não dá para desfazer.`)) return;
+            void excluir().then((ok) => { if (ok) navegar("/escalas/periodos"); });
+          }}>Excluir rascunho</button>
+        )}
       </div>
     </section>
   );

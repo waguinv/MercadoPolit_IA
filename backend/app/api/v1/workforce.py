@@ -346,6 +346,11 @@ def discard(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer)
     return _run(sched.grid, db, actor, schedule_id)
 
 
+@router.post("/workforce/schedules/{schedule_id}/delete-draft", status_code=204)
+def delete_draft(schedule_id: UUID, body: sc.VersionIn, db: DbSession, actor: Writer):
+    _run(pub.delete_draft, db, actor, schedule_id, body)
+
+
 @router.get("/workforce/schedules/{schedule_id}/revisions", response_model=sc.RevisionsOut)
 def revisions(schedule_id: UUID, db: DbSession, user: Reader):
     return _run(pub.revisions, db, user, schedule_id)
