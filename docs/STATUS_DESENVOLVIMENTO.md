@@ -1489,5 +1489,8 @@ recusar na publicada dá 409, gerente aprova sem nova revisão e o banco mostra)
 publicada e o banco ignorar a aprovação feita depois: um teste falha em cada; restaurado. `trocaDeDia.test.ts` (3 testes).
 `ruff` limpo, `pytest` 444 passaram / 16 ignorados, `npm run build`, `npm test` 102.
 
-**NÃO verificado:** o quadro com Trocar dia no navegador (conferido em produção depois da implantação).
+**Verificado em produção (ba9f822):** escala do Cristal 20/12–06/02 sem nenhum bloqueio, com as 14 FF pendentes marcadas
+(borda tracejada) e o quadro com Aprovar, Trocar dia (abre o campo de data) e Recusar.
+
+**NÃO verificado:** uma troca de dia e uma aprovação reais em produção (ficam com o gerente; cobertas pelos testes).
 
