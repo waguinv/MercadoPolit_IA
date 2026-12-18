@@ -1408,4 +1408,10 @@ Pedido do dono: "as folgas de feriado pode ser somente de segunda a sexta e a pa
 e mesma semana; regras desligadas aceitam). Quebrado de propósito: cada uma das 4 travas (2 no gerador, 2 no validador) faz um teste
 falhar; código restaurado. `ruff` limpo, `pytest` 431 passaram / 16 ignorados, `npm test` 99.
 
-**NÃO verificado:** as regras ligadas no Cristal e a escala gerada com elas (feito em produção depois da implantação).
+**Verificado em produção (575ee66):** as duas regras ligadas no Cristal (só esta loja, desde 18/12/2026, "ainda não validada");
+com elas, a escala de 20/12 a 06/02 passou a ter 11 bloqueios nas FFs antigas e, gerada de novo (44 s), ficou sem bloqueio,
+com todas as FFs de segunda a sexta e nenhuma na semana do próprio feriado (a primeira em 06/01).
+
+**Defeito achado e corrigido:** a tela desistia do "Gerar escala" com 15 s (tempo padrão das chamadas), mesmo com "1 minuto"
+escolhido; o servidor terminava sozinho, mas a tela não mostrava o resultado até recarregar. Agora a tela espera o tempo pedido
+mais 45 s. **NÃO verificado:** a geração longa de novo pela tela depois dessa correção.

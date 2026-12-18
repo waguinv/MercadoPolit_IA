@@ -71,8 +71,10 @@ function useGrade(id: string) {
   const acao = useCallback(async (caminho: string, corpo: Record<string, unknown> = {}) => {
     setSalvando(true);
     try {
+      // O motor pode usar todo o tempo pedido: a tela espera esse tempo e mais uma folga, em vez dos 15 s de sempre.
+      const limite = typeof corpo.time_limit_s === "number" ? (corpo.time_limit_s + 45) * 1000 : undefined;
       const r = await api<Grade | (Geracao & { grid: Grade })>(`/workforce/schedules/${id}/${caminho}`, {
-        method: "POST", body: { version: versao.current, ...corpo },
+        method: "POST", body: { version: versao.current, ...corpo }, timeoutMs: limite,
       });
       const g = "grid" in r ? r.grid : r;
       setTentativa("grid" in r ? { status: r.status, message: r.message, seconds: r.seconds, uncovered_minutes: r.uncovered_minutes } : null);
