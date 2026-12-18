@@ -209,7 +209,13 @@ def generate(
             # para trabalhar (nunca no próprio feriado nem no dia da folga fixa).
             if fixo is not None and fixo.kind == "compensa":
                 compensa[(person.id, d)] = 1
-            elif fixo is None and opcoes and d not in holidays and pode_compensar(person):
+            elif (
+                fixo is None
+                and opcoes
+                and d not in holidays
+                and pode_compensar(person)
+                and not (rules["folga_feriado_dias_uteis"] and d.weekday() >= 5)
+            ):
                 c = m.new_bool_var("")
                 m.add(c + w <= 1)
                 compensa[(person.id, d)] = c
@@ -338,14 +344,21 @@ def generate(
                 possiveis += d in holidays and (pid, d) in work
                 fixas += isinstance(compensa.get((pid, d)), int) and compensa[(pid, d)] == 1
                 folga_manual = max(folga_manual, fixas - possiveis)
-            ganhas: Any = len(person.holiday_bank) + folga_manual
+            # Cada feriado trabalhado (ou já no banco) e o dia a partir do qual a folga dele pode ser tirada.
+            ganhos: list[tuple[date, Any]] = [(h, 1) for h in person.holiday_bank] + [
+                (h, work[(pid, h)]) for h in days if h in holidays and (pid, h) in work
+            ]
+            ganhas: Any = folga_manual + sum(g for _, g in ganhos)
             tiradas: Any = 0
             for d in days:
-                if d in holidays and (pid, d) in work:
-                    ganhas = ganhas + work[(pid, d)]
                 tiradas = tiradas + compensa.get((pid, d), 0)
                 if (pid, d) in compensa and not isinstance(compensa[(pid, d)], int):
-                    m.add(tiradas <= ganhas)
+                    if rules_on(d)["folga_feriado_semana_seguinte"]:
+                        semana = wc.semana_n(d, week_start)
+                        prontas = [g for h, g in ganhos if wc.semana_n(h, week_start) < semana]
+                    else:
+                        prontas = [g for h, g in ganhos if h < d]
+                    m.add(tiradas <= folga_manual + sum(prontas))
             sobra = m.new_int_var(0, len(days) + len(person.holiday_bank), "")
             m.add(sobra >= ganhas - tiradas)
             custo.append(PESO_FOLGA_FERIADO * sobra)

@@ -121,6 +121,7 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Regra opcional da loja "Folgas em dias não seguidos": ligada, o gerador nunca encosta duas folgas e o validador bloqueia.
 - Feriado sem trabalho aparece como "FER" e não conta como folga da semana; quem trabalha no feriado ganha uma folga ("FF")
   no banco, que o gerador tira sozinho no dia em que faz menos falta.
+- Regras opcionais da loja para a folga do feriado: só de segunda a sexta e só a partir da semana seguinte à do feriado.
 - Escala em rascunho que nunca foi publicada pode ser excluída ("Excluir rascunho", com confirmação); publicada nunca é apagada.
 
 ## Férias e afastamentos

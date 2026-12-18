@@ -535,8 +535,11 @@ def _person(
 
     # Banco de folgas de feriado: cada folga de feriado precisa de um feriado trabalhado antes (fila: a mais
     # antiga sai primeiro); folga devida há mais dias que o aviso da loja vira alerta.
+    # Combinados opcionais da loja: só de segunda a sexta e só a partir da semana seguinte à do feriado.
     devidas = list(person.holiday_bank)
     sem_saldo: list[date] = []
+    fim_de_semana: list[date] = []
+    mesma_semana: list[date] = []
     for d in days:
         cell = grid.get(d)
         if cell is None:
@@ -544,10 +547,34 @@ def _person(
         if cell.kind == "turno" and d in holidays:
             devidas.append(d)
         elif cell.kind == "compensa":
-            if devidas:
-                devidas.pop(0)
+            regras = rules_on(d)
+            if regras["folga_feriado_dias_uteis"] and d.weekday() >= 5:
+                fim_de_semana.append(d)
+            prontas = devidas
+            if regras["folga_feriado_semana_seguinte"]:
+                prontas = [h for h in devidas if semana_n(h, week_start) < semana_n(d, week_start)]
+            if prontas:
+                devidas.remove(prontas[0])
+            elif devidas:
+                mesma_semana.append(d)
             else:
                 sem_saldo.append(d)
+    if fim_de_semana:
+        add(
+            "folga_feriado_dias_uteis",
+            OBRIGATORIA,
+            "Folga do feriado no fim de semana (a loja só aceita de segunda a sexta): "
+            + ", ".join(f"{DIAS[d.weekday()]} {dm(d)}" for d in fim_de_semana[:6]),
+            fim_de_semana[0],
+        )
+    if mesma_semana:
+        add(
+            "folga_feriado_semana_seguinte",
+            OBRIGATORIA,
+            "Folga do feriado na mesma semana do feriado (só a partir da semana seguinte): "
+            + ", ".join(dm(d) for d in mesma_semana[:6]),
+            mesma_semana[0],
+        )
     if sem_saldo:
         add(
             "folga_feriado_sem_saldo",
@@ -594,6 +621,11 @@ def _person(
                 janela[-1][0],
             )
     return s
+
+
+def semana_n(d: date, week_start: int) -> int:
+    """Número da semana de d (a semana começa em week_start, 0 = segunda), para comparar semanas."""
+    return (d.toordinal() - 1 - week_start) // 7
 
 
 def _weeks(days: list[date], week_start: int) -> list[list[date]]:

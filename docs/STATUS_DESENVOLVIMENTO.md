@@ -1395,3 +1395,17 @@ em cada caso; código restaurado. `ruff` limpo, `pytest` 429 passaram / 16 ignor
 **Verificado em produção (fe84dac):** o botão excluiu os dois rascunhos antigos do Cristal (18/12–31/12 e janeiro), com a
 mensagem de confirmação certa e volta à lista; ficou só a escala de 20/12/2026 a 06/02/2027.
 **NÃO verificado:** o botão no tamanho de celular.
+
+## Folga do feriado: só de segunda a sexta e na semana seguinte (2026-12-18)
+Pedido do dono: "as folgas de feriado pode ser somente de segunda a sexta e a partir da semana seguinte do feriado".
+- Duas regras novas da loja (origem "empresa", obrigatórias, **desligadas por padrão**: é combinado do Cristal, não do produto):
+  `folga_feriado_dias_uteis` e `folga_feriado_semana_seguinte`. Aparecem na tela de Regras sem mudança no frontend.
+- Gerador: com a primeira, não escolhe FF no sábado nem no domingo; com a segunda, a FF de um dia só usa feriados trabalhados
+  (ou do banco) de semanas anteriores, contando a semana pelo dia de início da escala.
+- Validador: FF marcada à mão fora disso bloqueia ("Folga do feriado no fim de semana..." / "...na mesma semana do feriado...").
+
+**Verificado:** `tests/test_workforce_feriado_semana.py` (gerador põe a FF em dia útil da semana seguinte; validador acusa sábado
+e mesma semana; regras desligadas aceitam). Quebrado de propósito: cada uma das 4 travas (2 no gerador, 2 no validador) faz um teste
+falhar; código restaurado. `ruff` limpo, `pytest` 431 passaram / 16 ignorados, `npm test` 99.
+
+**NÃO verificado:** as regras ligadas no Cristal e a escala gerada com elas (feito em produção depois da implantação).
