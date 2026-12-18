@@ -1441,7 +1441,8 @@ Pedido do dono: uma pessoa do Cristal folga domingo e terça por acordo com a em
 gerador olhando só a primeira folga fixa, cada teste falha; restaurado. `ruff` limpo, `pytest` 436 passaram / 16 ignorados,
 `alembic upgrade head` + `check` + `downgrade -1` + `upgrade head`, `npm run build`, `npm test` 99.
 
-**NÃO verificado:** a ficha nova no navegador e a escala do Cristal gerada de novo (feitas em produção depois da implantação).
+**Verificado em produção (373716f):** ficha da pessoa com a segunda folga fixa salva (domingo e terça); escala do Cristal gerada
+de novo com essa pessoa folgando todo domingo e toda terça, sem bloqueio da regra dos domingos.
 
 ## Folga de feriado: 15 dias, aprovação do gerente e banco de feriados (2026-12-18)
 Pedido do dono: "as folgas de feriados trabalhado só pode ser dada a partir de 15 dias do feriado e com a aprovação do gestor
@@ -1466,5 +1467,10 @@ Quebrado de propósito: validador sem aprovação, validador sem mínimo, motor 
 geração perdendo a aprovação: cada caso derruba pelo menos um teste; restaurado. `ruff` limpo, `pytest` 443 passaram /
 16 ignorados, migração `0026` com upgrade + check + downgrade + upgrade, `npm run build`, `npm test` 99.
 
-**NÃO verificado:** as telas novas no navegador e as regras ligadas no Cristal (feitos em produção depois da implantação).
+**Verificado em produção (373716f), no navegador em tamanho de celular:** regras ligadas no Cristal (15 dias; aprovação do
+gerente); escala 20/12–06/02 gerada de novo: 14 FF, todas 15 dias ou mais depois do feriado, aguardando aprovação (únicos
+bloqueios); quadro de aprovação na grade; tela Banco de feriados com lançamentos e previsão dos rascunhos.
+
+**NÃO verificado:** aprovar e recusar pelo gerente em produção (fica com a loja; coberto pelos testes) e o saldo publicado
+(nenhuma escala com feriado foi publicada ainda).
 
