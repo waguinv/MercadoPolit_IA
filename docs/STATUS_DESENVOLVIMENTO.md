@@ -1353,3 +1353,30 @@ segunda folga é o domingo alternado ou, na semana em que a pessoa trabalha no d
 
 ### NÃO verificado
 - Ligar a regra no Cristal e gerar a escala real: feito em produção depois da implantação.
+
+## Feriado e banco de folgas de feriado (2026-12-18)
+
+Pedido do dono: feriado em que a pessoa não trabalha conta como feriado (não como folga da semana); quem trabalha no feriado
+ganha uma folga a mais, como um banco. Decisões tomadas por padrão (o dono pode mudar): o sistema escolhe o dia da folga ao
+gerar a escala, e não há prazo, só aviso depois de 60 dias (regra `folga_feriado_aviso_dias`, alerta, ajustável na tela Regras).
+- Novo tipo de célula `compensa` ("FF", folga do feriado trabalhado). A folga no dia de feriado aparece como "FER". Sem migração
+  (a coluna `kind` já aceita o texto).
+- Banco: calculado na hora pelas escalas publicadas da loja (cada feriado trabalhado dá uma folga; cada "FF" tira a mais antiga).
+  A grade mostra o saldo por pessoa e no painel do dia.
+- Validador: feriado sem trabalho e "FF" tiram um dia da carga da semana; semana com feriado e 5 dias de trabalho gera alerta
+  (`feriado_conta_como_folga`); "FF" sem saldo bloqueia; folga devida há mais dias que o aviso gera alerta. Feriado não entra
+  na regra de folgas não seguidas; "FF" entra.
+- Gerador: o feriado sem trabalho e a "FF" não tomam o lugar de uma folga da semana (peso acima de tudo); tira as folgas do banco
+  (anteriores e as ganhas no período, só depois do feriado), no dia em que fazem menos falta para a cobertura.
+- Ponto, folha e "Minha escala": "FF" vale como folga ("Folga do feriado"). Mural: legenda com FER e FF.
+- Tela Regras: a fonte das regras padrão passou a dizer "Padrão do sistema" (antes "Padrão da CLT", errado para regras da loja).
+
+### Verificado por execução
+- `tests/test_workforce_feriado_banco.py` (7 testes). Quebrados de propósito, cada um falhou: gerador sem tirar a folga, gerador
+  usando o feriado como folga, gerador tirando sem saldo, validador sem checar saldo, banco ignorando o feriado trabalhado.
+- `ruff check .`, `pytest -q` completo, `npm run build` e `npm test` verdes.
+- Navegador local em 375 px: pincel "Folga do feriado", "FER" no Natal sem trabalho, "FF" sem saldo com conflito.
+
+### NÃO verificado
+- Escala real do Cristal com o banco: gerada em produção depois da implantação.
+- Banco formado por escalas publicadas reais (até agora não há escala publicada no Cristal).

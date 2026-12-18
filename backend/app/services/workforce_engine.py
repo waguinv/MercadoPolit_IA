@@ -36,6 +36,11 @@ PESO_DOMINGO = 500  # por domingo de diferença entre quem mais e quem menos tra
 # Folgas em dias seguidos, quando a loja liga a regra: acima de tudo, mas sem tornar a geração impossível
 # quando as células mantidas já trazem duas folgas encostadas (o validador aponta e bloqueia a publicação).
 PESO_FOLGA_SEGUIDA = 10_000_000
+# Feriado sem trabalho e folga de feriado não tomam o lugar de uma folga da semana (mesma prioridade).
+PESO_FERIADO_COMO_FOLGA = 10_000_000
+# Folga de feriado trabalhado ainda no banco: acima de um dia inteiro de cobertura, para o motor tirar a folga
+# no dia em que ela faz menos falta, em vez de deixá-la acumulando.
+PESO_FOLGA_FERIADO = 60_000
 
 STATUS = {
     cp_model.OPTIMAL: "otima",
@@ -137,6 +142,11 @@ def generate(
         return None if c is None else int(c.kind == "turno")
 
     ids_turnos = {t.id for t in shifts}
+    compensa: dict[tuple[UUID, date], Any] = {}
+    feriados_periodo = [d for d in days if d in holidays]
+
+    def pode_compensar(person: wc.Person) -> bool:
+        return bool(person.holiday_bank) or bool(feriados_periodo)
     for person in people:
         setores = [s for s in {person.sector_id, *person.skills} if s in active_sectors]
         # Combinado fixo: só o turno combinado e só no setor principal (se o turno ainda existir).
@@ -195,6 +205,14 @@ def generate(
             else:
                 m.add(w == 0)
             work[(person.id, d)] = w
+            # Folga de feriado trabalhado ("compensa"): mantida à mão, ou o motor escolhe num dia que daria
+            # para trabalhar (nunca no próprio feriado nem no dia da folga fixa).
+            if fixo is not None and fixo.kind == "compensa":
+                compensa[(person.id, d)] = 1
+            elif fixo is None and opcoes and d not in holidays and pode_compensar(person):
+                c = m.new_bool_var("")
+                m.add(c + w <= 1)
+                compensa[(person.id, d)] = c
 
     def w_of(p: UUID, d: date) -> Any:
         if d < starts_on:
@@ -250,6 +268,14 @@ def generate(
             dias_regime = wc.DIAS_POR_REGIME.get(contrato.regime, 6)
             total = sum(w_of(pid, d) for d in lista)
             m.add(total <= dias_regime)
+            # Feriado sem trabalho e folga de feriado: dias fora que não são folga da semana.
+            fora = sum(1 - work[(pid, d)] for d in lista if d in holidays and (pid, d) in work) + sum(
+                compensa.get((pid, d), 0) for d in lista
+            )
+            if not isinstance(fora, int) or fora:
+                excesso = m.new_int_var(0, 7, "")
+                m.add(excesso >= total + fora - dias_regime)
+                custo.append(PESO_FERIADO_COMO_FOLGA * excesso)
             completa = (
                 ini_sem >= starts_on
                 and ini_sem + timedelta(days=6) <= ends_on
@@ -259,7 +285,7 @@ def generate(
                 # Dia afastado (férias, atestado...) conta como dia do regime cumprido: não força o resto.
                 alvo = max(dias_regime - sum(1 for d in lista if d in person.leave), 0)
                 falta = m.new_int_var(0, 7, "")
-                m.add(falta >= alvo - total)
+                m.add(falta >= alvo - total - fora)
                 custo.append(PESO_DIA_REGIME * falta)
                 minutos = sum(
                     v * (((turnos[i].end - turnos[i].start) % 1440 or 1440) - turnos[i].break_minutes)
@@ -267,7 +293,8 @@ def generate(
                     for i, v in by_pd[(pid, d)]
                 )
                 extra = m.new_int_var(0, 7 * 1440, "")
-                m.add(extra >= minutos - contrato.weekly_minutes)
+                por_dia = contrato.weekly_minutes // dias_regime
+                m.add(extra >= minutos - contrato.weekly_minutes + fora * por_dia)
                 custo.append(PESO_MINUTO_EXTRA * extra)
 
         # Domingos.
@@ -286,9 +313,11 @@ def generate(
             ontem = d - timedelta(days=1)
             if not rules_on(d)["folgas_nao_seguidas"] or (pid, d) not in work:
                 continue
+            if d in holidays or ontem in holidays:
+                continue  # feriado sem trabalho não é folga da semana
             if ontem < starts_on:
                 c = hist.get((pid, ontem))
-                if c is None or c.kind != "folga":
+                if c is None or c.kind not in wc.DESCANSO:
                     continue
                 w_ontem: Any = 0
             elif (pid, ontem) in work:
@@ -298,6 +327,28 @@ def generate(
             seguida = m.new_bool_var("")
             m.add(seguida >= 1 - w_ontem - work[(pid, d)])
             custo.append(PESO_FOLGA_SEGUIDA * seguida)
+
+        # Banco de folgas de feriado: só tira folga que já ganhou (feriado trabalhado antes do dia); o que
+        # sobrar no banco no fim do período pesa no objetivo.
+        if any(k[0] == pid for k in compensa):
+            # Folga de feriado mantida à mão sem saldo é erro de quem marcou (o validador aponta): folga
+            # o bastante para ela nunca tornar a geração impossível.
+            folga_manual, possiveis, fixas = 0, len(person.holiday_bank), 0
+            for d in days:
+                possiveis += d in holidays and (pid, d) in work
+                fixas += isinstance(compensa.get((pid, d)), int) and compensa[(pid, d)] == 1
+                folga_manual = max(folga_manual, fixas - possiveis)
+            ganhas: Any = len(person.holiday_bank) + folga_manual
+            tiradas: Any = 0
+            for d in days:
+                if d in holidays and (pid, d) in work:
+                    ganhas = ganhas + work[(pid, d)]
+                tiradas = tiradas + compensa.get((pid, d), 0)
+                if (pid, d) in compensa and not isinstance(compensa[(pid, d)], int):
+                    m.add(tiradas <= ganhas)
+            sobra = m.new_int_var(0, len(days) + len(person.holiday_bank), "")
+            m.add(sobra >= ganhas - tiradas)
+            custo.append(PESO_FOLGA_FERIADO * sobra)
 
         # Estabilidade: troca de turno entre dois dias seguidos de trabalho.
         for d in days[1:]:
@@ -351,7 +402,9 @@ def generate(
         if solver.boolean_value(v):
             escolhidos[(p, d)] = _cell(pessoas[p], d, turnos[i], setor)
     for (p, d), _w in work.items():
-        res.cells.append(escolhidos.get((p, d)) or wc.Cell(p, d, "folga"))
+        cp = compensa.get((p, d), 0)
+        tirou = (cp == 1) if isinstance(cp, int) else solver.boolean_value(cp)
+        res.cells.append(escolhidos.get((p, d)) or wc.Cell(p, d, "compensa" if tirou else "folga"))
     return res
 
 

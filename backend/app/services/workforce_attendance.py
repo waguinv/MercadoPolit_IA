@@ -279,7 +279,7 @@ def my_day(db: Session, user: User) -> sc.MyPunchDay:
                 end_minute=(cel.start or 0) + cel.span,
                 break_minutes=cel.break_minutes,
             )
-        folga = cel is not None and cel.kind == "folga"
+        folga = cel is not None and cel.kind in ("folga", "compensa")
     permitidas = SEGUINTES[last.kind] if aberta and last is not None else SEGUINTES[None]
     return sc.MyPunchDay(
         linked=True,

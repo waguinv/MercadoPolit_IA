@@ -55,7 +55,7 @@ export function MuralPage() {
               <p className="mural__legenda">
                 <strong>Legenda:</strong>{" "}
                 {m.legend.map((t) => `${t.code} = ${hhmm(t.start_minute)} às ${hhmm(t.end_minute)} (intervalo ${t.break_minutes} min)`).join(" · ")}
-                {" · FG = folga · * = feriado · código com setor (ex.: A Pad) = turno em outro setor"}
+                {" · FG = folga · FER = feriado sem trabalho · FF = folga do feriado · * = feriado · código com setor (ex.: A Pad) = turno em outro setor"}
               </p>
             </article>
           </>

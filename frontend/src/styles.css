@@ -481,6 +481,8 @@ button.pequeno.danger-text { border-color: color-mix(in srgb, var(--negativo) 40
 .celula--turno { background: color-mix(in srgb, var(--so-verde) 18%, var(--card)); border-color: color-mix(in srgb, var(--so-verde) 45%, var(--card)); }
 .celula--folga { background: var(--bg); color: var(--texto-2); }
 .celula--vazia { color: var(--texto-3); border-style: dashed; }
+.celula--compensa { background: color-mix(in srgb, var(--so-institucional) 14%, var(--card)); color: var(--so-institucional); border-color: color-mix(in srgb, var(--so-institucional) 40%, var(--card)); }
+.grade__saldo small.banco { color: var(--so-institucional); font-weight: var(--fw-bold); }
 .celula--afastamento { background: var(--alerta-bg); color: var(--alerta); font-size: var(--fs-xs); }
 .celula--alerta { box-shadow: inset 0 0 0 2px var(--alerta); }
 .celula--obrigatoria { box-shadow: inset 0 0 0 2px var(--negativo); color: var(--negativo); }

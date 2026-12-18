@@ -36,6 +36,8 @@ def _label(c: wc.Cell | None) -> str:
         return "sem definição"
     if c.kind == "folga":
         return "folga"
+    if c.kind == "compensa":
+        return "folga do feriado"
     return f"{c.shift_code} {wc.hm(c.start or 0)}–{wc.hm((c.start or 0) + c.span)}"
 
 
@@ -237,7 +239,7 @@ def mural(db: Session, user: User, schedule_id: UUID, versao: str | None) -> sc.
     por_pessoa: dict[UUID, dict[str, str]] = {}
     legenda: dict[str, sc.MuralShift] = {}
     for c in cells:
-        rotulo = "FG"
+        rotulo = "FF" if c.kind == "compensa" else "FER" if c.day in ctx.holidays else "FG"
         if c.kind == "turno":
             emp_setor = ctx.people[c.employee_id].sector_id if c.employee_id in ctx.people else None
             rotulo = c.shift_code or "?"

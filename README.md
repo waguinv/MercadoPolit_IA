@@ -119,6 +119,8 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Na ficha da pessoa: turno fixo e dia fixo de folga. O gerador segue o combinado e escolhe a outra folga da semana
   mantendo a cobertura; fugir do combinado na mão gera alerta.
 - Regra opcional da loja "Folgas em dias não seguidos": ligada, o gerador nunca encosta duas folgas e o validador bloqueia.
+- Feriado sem trabalho aparece como "FER" e não conta como folga da semana; quem trabalha no feriado ganha uma folga ("FF")
+  no banco, que o gerador tira sozinho no dia em que faz menos falta.
 
 ## Férias e afastamentos
 - Na ficha da pessoa (Escalas › Equipe): lançar férias, **férias adiantadas** (descontadas nas próximas férias), atestado, licença

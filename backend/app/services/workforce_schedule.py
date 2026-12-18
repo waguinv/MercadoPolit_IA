@@ -250,6 +250,7 @@ def _people(
     for sk in db.scalars(select(WfEmployeeSkill).where(WfEmployeeSkill.employee_id.in_(list(by_emp)))):
         skills.setdefault(sk.employee_id, set()).add(sk.sector_id)
     afastados = base.leave_days(db, s.store_id, s.starts_on - timedelta(days=LEAVE_HISTORY_DAYS), s.ends_on)
+    banco = holiday_bank(db, s.store_id, s.starts_on, set(by_emp), excluir=s.id)
     turnos_loja = db.scalars(select(WfShiftTemplate).where(WfShiftTemplate.store_id == s.store_id))
     codigos = {t.id: t.code for t in turnos_loja}
     people = {
@@ -262,11 +263,56 @@ def _people(
             emps[eid].fixed_shift_id,
             codigos.get(emps[eid].fixed_shift_id),  # type: ignore[arg-type]
             emps[eid].fixed_day_off,
+            banco.get(eid, []),
         )
         for eid, cs in by_emp.items()
     }
     shown = {eid: _contract_shown(cs, s.starts_on) for eid, cs in by_emp.items()}
     return [emps[eid] for eid in by_emp], people, shown
+
+
+def holiday_bank(
+    db: Session, store_id: UUID, before: date, people: set[UUID], excluir: UUID | None = None
+) -> dict[UUID, list[date]]:
+    """Banco de folgas de feriado até a véspera de `before`, pelas escalas publicadas da loja.
+
+    Cada feriado trabalhado dá direito a uma folga; cada folga de feriado ("compensa") tira a mais antiga.
+    Devolve, por pessoa, a data dos feriados trabalhados cuja folga ainda não foi tirada.
+    """
+    if not people:
+        return {}
+    escalas = list(
+        db.scalars(
+            select(WfSchedule)
+            .where(
+                WfSchedule.store_id == store_id,
+                WfSchedule.status.in_(PUBLICADAS),
+                WfSchedule.starts_on < before,
+            )
+            .order_by(WfSchedule.starts_on)
+        )
+    )
+    escalas = [e for e in escalas if e.id != excluir]
+    if not escalas:
+        return {}
+    celulas: dict[tuple[UUID, date], wc.Cell] = {}
+    for e in escalas:
+        rev = latest_revision(db, e.id)
+        for d in rev.cells if rev else []:
+            c = cell_from_json(d)
+            if c.day < before and c.employee_id in people:
+                celulas[(c.employee_id, c.day)] = c
+    if not celulas:
+        return {}
+    feriados = base.active_holiday_names(db, store_id, min(d for _, d in celulas), before - timedelta(days=1))
+    banco: dict[UUID, list[date]] = {}
+    for (eid, d), c in sorted(celulas.items(), key=lambda kv: kv[0][1]):
+        fila = banco.setdefault(eid, [])
+        if c.kind == "turno" and d in feriados:
+            fila.append(d)
+        elif c.kind == "compensa" and fila:
+            fila.pop(0)
+    return {eid: fila for eid, fila in banco.items() if fila}
 
 
 def _contract_shown(cs: list[WfContract], on: date) -> WfContract:
@@ -547,6 +593,7 @@ def grid(db: Session, user: User, schedule_id: UUID) -> sc.GridOut:
                 regime=ctx.shown[e.id].regime,
                 weekly_minutes=ctx.shown[e.id].weekly_minutes,
                 leave=ctx.people[e.id].leave,
+                holiday_bank=ctx.people[e.id].holiday_bank,
             )
             for e in emps
         ],
@@ -704,7 +751,7 @@ def update_cells(db: Session, actor: User, schedule_id: UUID, data: sc.CellsUpda
             sh = shifts[ch.shift_id]  # type: ignore[index]
             _fill(a, _template_cell(key[0], key[1], sh, ch.sector_id or people[key[0]].sector_id), sh.id)
         else:
-            _fill(a, wc.Cell(key[0], key[1], "folga"), None)
+            _fill(a, wc.Cell(key[0], key[1], ch.kind), None)
     base._audit(
         db,
         actor,

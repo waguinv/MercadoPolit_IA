@@ -329,7 +329,7 @@ class ScheduleOut(BaseModel):
 class CellEdit(BaseModel):
     employee_id: UUID
     day: date
-    kind: Literal["turno", "folga", "vazio"]
+    kind: Literal["turno", "folga", "compensa", "vazio"]  # compensa = folga do feriado trabalhado
     shift_id: UUID | None = None
     sector_id: UUID | None = None
 
@@ -368,6 +368,7 @@ class GridPerson(BaseModel):
     regime: str | None
     weekly_minutes: int | None
     leave: dict[date, str] = {}  # dia -> tipo de afastamento (férias, atestado...)
+    holiday_bank: list[date] = []  # feriados trabalhados antes do período com a folga ainda não tirada
 
 
 class IssueOut(BaseModel):
@@ -405,6 +406,8 @@ class SummaryOut(BaseModel):
     sundays_worked: int
     sundays_off: int
     leave_days: int = 0
+    holiday_off_days: int = 0
+    bank_days: int = 0
 
 
 class ReportOut(BaseModel):

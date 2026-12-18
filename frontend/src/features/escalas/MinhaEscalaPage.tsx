@@ -28,7 +28,7 @@ export function MinhaEscalaPage() {
                 <li key={d.day} className={d.day === m.today ? "hoje" : d.day < (m.today ?? "") ? "passado" : undefined}>
                   <span>{d.day === m.today ? "Hoje, " : ""}{DIA_LONGO[d.weekday]} {dataBR(d.day)}</span>
                   <span>
-                    {d.kind === "folga" ? "Folga" : (
+                    {d.kind === "compensa" ? "Folga do feriado" : d.kind === "folga" ? "Folga" : (
                       <>
                         {d.shift_code} · {hhmm(d.start_minute ?? 0)} às {hhmm(d.end_minute ?? 0)}
                         {d.break_minutes ? ` · intervalo ${d.break_minutes} min` : ""}

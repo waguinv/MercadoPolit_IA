@@ -21,7 +21,8 @@ def _seguidas(grade: dict[date, wc.Cell]) -> list[date]:
     return [
         d for d in sorted(grade)
         if grade.get(d - timedelta(days=1)) is not None
-        and grade[d - timedelta(days=1)].kind == "folga" and grade[d].kind == "folga"
+        and d not in NATAL and d - timedelta(days=1) not in NATAL  # feriado sem trabalho não é folga da semana
+        and grade[d - timedelta(days=1)].kind in wc.DESCANSO and grade[d].kind in wc.DESCANSO
     ]
 
 

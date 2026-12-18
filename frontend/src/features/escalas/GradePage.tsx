@@ -108,7 +108,7 @@ function aplicarLocal(g: Grade, lista: MudancaCelula[]): Grade {
   return { ...g, cells: todas.filter((c) => c.day >= inicio), history: todas.filter((c) => c.day < inicio) };
 }
 
-type Pincel = { tipo: "escolher" } | { tipo: "turno"; shiftId: string } | { tipo: "folga" } | { tipo: "vazio" };
+type Pincel = { tipo: "escolher" } | { tipo: "turno"; shiftId: string } | { tipo: "folga" } | { tipo: "compensa" } | { tipo: "vazio" };
 
 /** ESC-04: grade da escala. */
 export function GradePage() {
@@ -288,6 +288,7 @@ function Paleta({ grade, pincel, mudarPincel }: { grade: Grade; pincel: Pincel; 
       title: `${t.name}: ${hhmm(t.start_minute)} às ${hhmm(t.end_minute)}`,
     })),
     { p: { tipo: "folga" }, label: "Folga", title: "Marcar folga" },
+    { p: { tipo: "compensa" }, label: "Folga do feriado", title: "Folga que a pessoa ganhou por trabalhar num feriado (sai do banco)" },
     { p: { tipo: "vazio" }, label: "Limpar", title: "Deixar sem definição" },
   ];
   return (
@@ -303,7 +304,7 @@ function Paleta({ grade, pincel, mudarPincel }: { grade: Grade; pincel: Pincel; 
       </div>
       <span className="small muted">
         {grade.shifts.filter((t) => t.is_active).map((t) => `${t.code} = ${hhmm(t.start_minute)}–${hhmm(t.end_minute)}`).join(" · ")}
-        {" · FG = folga · · = sem definição"}
+        {" · FG = folga · FER = feriado sem trabalho · FF = folga do feriado trabalhado · · = sem definição"}
       </span>
     </section>
   );
@@ -369,16 +370,17 @@ function Tabela({ grade, setor, historico, aoTocar }: {
                   return (
                     <td key={d.day} className={"hist" in d ? "grade__hist" : d.weekday === 6 ? "grade__dom" : undefined}>
                       <button type="button" className={`celula ${c ? `celula--${c.kind}` : af ? "celula--afastamento" : "celula--vazia"}${m ? ` celula--${m}` : ""}`}
-                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${af && !c ? afastamento(af).nome.toLowerCase() : textoCelula(c, nomeSetor)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
+                        aria-label={`${p.full_name}, ${"hist" in d ? "histórico, " : ""}${DIA_LONGO[d.weekday]} ${diaMes(d.day)}: ${af && !c ? afastamento(af).nome.toLowerCase() : textoCelula(c, nomeSetor, !("hist" in d) && !!d.holiday)}${c?.locked ? ", de escala publicada" : ""}${m === "obrigatoria" ? ", com conflito" : m ? ", com alerta" : ""}`}
                         onClick={() => aoTocar(p.id, d.day)}>
-                        {c ? (c.kind === "folga" ? "FG" : c.shift_code) : af ? afastamento(af).sigla : "·"}
+                        {c ? sigla(c, !("hist" in d) && !!d.holiday) : af ? afastamento(af).sigla : "·"}
                         {outroSetor && <small>{nomeSetor(c.sector_id).slice(0, 3)}</small>}
                       </button>
                     </td>
                   );
                 })}
                 <td className="grade__saldo">
-                  {s && <><strong>{duracao(s.worked_minutes)}</strong><small>{s.worked_days} dias · {s.sundays_off} dom. folga</small></>}
+                  {s && <><strong>{duracao(s.worked_minutes)}</strong><small>{s.worked_days} dias · {s.sundays_off} dom. folga</small>
+                    {!!s.bank_days && <small className="banco">{s.bank_days} folga(s) de feriado a tirar</small>}</>}
                 </td>
               </tr>
             );
@@ -400,9 +402,16 @@ function Tabela({ grade, setor, historico, aoTocar }: {
   );
 }
 
-function textoCelula(c: Celula | undefined, nomeSetor: (id: string | null) => string): string {
+function sigla(c: Celula, feriado: boolean): string {
+  if (c.kind === "compensa") return "FF";
+  if (c.kind === "folga") return feriado ? "FER" : "FG";
+  return c.shift_code ?? "?";
+}
+
+function textoCelula(c: Celula | undefined, nomeSetor: (id: string | null) => string, feriado = false): string {
   if (!c) return "sem definição";
-  if (c.kind === "folga") return "folga";
+  if (c.kind === "compensa") return "folga do feriado trabalhado";
+  if (c.kind === "folga") return feriado ? "feriado, sem trabalho" : "folga";
   return `turno ${c.shift_code}, ${hhmm(c.start_minute ?? 0)} às ${hhmm(c.end_minute ?? 0)}, ${nomeSetor(c.sector_id)}`;
 }
 
@@ -427,7 +436,12 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
         <button className="pequeno" onClick={aoFechar}>Fechar</button>
       </div>
       <span>{DIA_LONGO[d.weekday]}, {dataBR(dia)}{d.holiday ? ` · feriado: ${d.holiday}` : ""}{d.latest_end_minute !== null ? ` · saída até ${hhmmFim(d.latest_end_minute)}` : ""}</span>
-      {(c || !pessoa.leave?.[dia]) && <span className="muted">Agora: {textoCelula(c, nomeSetor)}</span>}
+      {(c || !pessoa.leave?.[dia]) && <span className="muted">Agora: {textoCelula(c, nomeSetor, !!d.holiday)}</span>}
+      {!!pessoa.holiday_bank?.length && (
+        <span className="small">
+          Banco de folgas de feriado: {pessoa.holiday_bank.length} a tirar (feriado de {pessoa.holiday_bank.map(diaMes).join(", ")}).
+        </span>
+      )}
       {pessoa.leave?.[dia] && (
         <span className="notice">
           {afastamento(pessoa.leave[dia]).nome}, lançado na ficha da pessoa: ela fica fora da escala neste dia e o ponto não cobra.
@@ -461,7 +475,10 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar }: {
                 {t.code} · {hhmm(t.start_minute)}–{hhmm(t.end_minute)}
               </button>
             ))}
-            <button className="pequeno" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "folga" })}>Folga</button>
+            <button className="pequeno" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "folga" })}>{d.holiday ? "Feriado (folga)" : "Folga"}</button>
+            {!doHistorico && !d.holiday && (
+              <button className="pequeno" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "compensa" })}>Folga do feriado</button>
+            )}
             {c && <button className="pequeno danger-text" onClick={() => aoMudar({ employee_id: emp, day: dia, kind: "vazio" })}>Limpar</button>}
           </div>
         </>

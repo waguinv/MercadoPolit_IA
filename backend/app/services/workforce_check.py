@@ -22,6 +22,7 @@ OBRIGATORIA = wr.OBRIGATORIA
 ALERTA = wr.ALERTA
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 DIAS_POR_REGIME = {"5x2": 5, "6x1": 6}
+DESCANSO = ("folga", "compensa")  # dias de descanso marcados na grade
 _ROTULO_AFASTAMENTO = {
     "ferias": "férias",
     "ferias_adiantadas": "férias adiantadas",
@@ -50,6 +51,8 @@ class Person:
     fixed_shift_id: UUID | None = None
     fixed_shift_code: str | None = None
     fixed_day_off: int | None = None
+    # Banco de folgas de feriado: cada feriado trabalhado antes do período com a folga ainda não tirada.
+    holiday_bank: list[date] = field(default_factory=list)
 
     def contract_on(self, day: date) -> Contract | None:
         for c in self.contracts:
@@ -65,7 +68,7 @@ class Person:
 class Cell:
     employee_id: UUID
     day: date
-    kind: str  # "turno" | "folga"
+    kind: str  # "turno" | "folga" | "compensa" (folga do feriado trabalhado) | "afastamento"
     sector_id: UUID | None = None
     start: int | None = None
     end: int | None = None
@@ -147,6 +150,8 @@ class Summary:
     sundays_worked: int = 0
     sundays_off: int = 0
     leave_days: int = 0
+    holiday_off_days: int = 0  # feriados em que não trabalha (não contam como folga da semana)
+    bank_days: int = 0  # folgas de feriado a tirar no fim do período (banco)
 
 
 @dataclass
@@ -376,6 +381,8 @@ def _person(
             s.worked_minutes += cell.worked
         elif cell.kind == "afastamento":
             s.leave_days += 1
+        elif d in holidays:
+            s.holiday_off_days += 1
         else:
             s.off_days += 1
         if d.weekday() == 6:
@@ -458,8 +465,10 @@ def _person(
             d >= inicio
             and a is not None
             and b is not None
-            and a.kind == "folga"
-            and b.kind == "folga"
+            and a.kind in DESCANSO
+            and b.kind in DESCANSO
+            and ontem not in holidays
+            and d not in holidays
             and rules_on(d)["folgas_nao_seguidas"]
         ):
             add(
@@ -488,16 +497,31 @@ def _person(
                 semana[0],
             )
         minutos = sum(c.worked for c in trabalhados)
-        if minutos > contrato.weekly_minutes:
+        # Feriado sem trabalho e folga de feriado não são folga da semana: tiram um dia da carga.
+        dias_fora = sum(
+            1
+            for d, c in zip(semana, cels, strict=True)
+            if c is not None and ((c.kind == "folga" and d in holidays) or c.kind == "compensa")
+        )
+        carga = contrato.weekly_minutes - dias_fora * (contrato.weekly_minutes // dias_regime)
+        if dias_fora and len(trabalhados) > dias_regime - dias_fora:
+            add(
+                "feriado_conta_como_folga",
+                ALERTA,
+                f"Na {rotulo}: {len(trabalhados)} dias de trabalho; com feriado ou folga de feriado na "
+                f"semana seriam {dias_regime - dias_fora}, para o feriado não tomar o lugar de uma folga.",
+                semana[0],
+            )
+        if minutos > carga:
             add(
                 "carga_semanal",
                 ALERTA,
-                f"Na {rotulo}: {wr.hhmm(minutos)} de trabalho, {wr.hhmm(minutos - contrato.weekly_minutes)} "
-                f"além da carga de {wr.hhmm(contrato.weekly_minutes)} do vínculo (horas extras).",
+                f"Na {rotulo}: {wr.hhmm(minutos)} de trabalho, {wr.hhmm(minutos - carga)} "
+                f"além da carga de {wr.hhmm(carga)} da semana (horas extras).",
                 semana[0],
             )
         elif (
-            minutos < contrato.weekly_minutes
+            minutos < carga
             and all(c is not None for c in cels)
             and not any(c.kind == "afastamento" for c in cels if c is not None)
         ):
@@ -505,9 +529,43 @@ def _person(
                 "carga_semanal",
                 ALERTA,
                 f"Na {rotulo}: {wr.hhmm(minutos)} de trabalho, abaixo da carga de "
-                f"{wr.hhmm(contrato.weekly_minutes)} do vínculo.",
+                f"{wr.hhmm(carga)} da semana.",
                 semana[0],
             )
+
+    # Banco de folgas de feriado: cada folga de feriado precisa de um feriado trabalhado antes (fila: a mais
+    # antiga sai primeiro); folga devida há mais dias que o aviso da loja vira alerta.
+    devidas = list(person.holiday_bank)
+    sem_saldo: list[date] = []
+    for d in days:
+        cell = grid.get(d)
+        if cell is None:
+            continue
+        if cell.kind == "turno" and d in holidays:
+            devidas.append(d)
+        elif cell.kind == "compensa":
+            if devidas:
+                devidas.pop(0)
+            else:
+                sem_saldo.append(d)
+    if sem_saldo:
+        add(
+            "folga_feriado_sem_saldo",
+            OBRIGATORIA,
+            "Folga de feriado sem feriado trabalhado no banco: " + ", ".join(dm(d) for d in sem_saldo[:6]),
+            sem_saldo[0],
+        )
+    s.bank_days = len(devidas)
+    aviso = rules_on(days[-1])["folga_feriado_aviso_dias"]
+    atrasadas = [d for d in devidas if (days[-1] - d).days > aviso]
+    if atrasadas:
+        add(
+            "folga_feriado_aviso_dias",
+            ALERTA,
+            f"Folga do feriado trabalhado em {', '.join(dm(d) for d in atrasadas[:4])} ainda não tirada "
+            f"(mais de {aviso} dias).",
+            days[-1],
+        )
 
     # Domingos: revezamento quinzenal (CLT art. 386) e 1 folga a cada N semanas (Lei 10.101/2000).
     domingos = [(d, grid[d].kind == "turno") for d in ext_days if d.weekday() == 6 and d in grid]

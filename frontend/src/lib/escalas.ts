@@ -65,7 +65,7 @@ export const ABRANGENCIA: Record<string, string> = { nacional: "Nacional", estad
 export const ORIGEM: Record<string, string> = {
   clt: "CLT", lei: "Lei", cct: "Convenção coletiva", acordo: "Acordo coletivo", empresa: "Política da empresa",
 };
-export const FONTE: Record<string, string> = { padrao: "Padrão da CLT", organizacao: "Toda a empresa", loja: "Só esta loja" };
+export const FONTE: Record<string, string> = { padrao: "Padrão do sistema", organizacao: "Toda a empresa", loja: "Só esta loja" };
 
 export function valorRegra(r: Pick<Regra, "kind" | "value">): string {
   if (r.kind === "bool") return r.value ? "Sim" : "Não";
@@ -105,7 +105,7 @@ export interface Escala {
   note: string | null;
 }
 export interface Celula {
-  employee_id: string; day: string; kind: "turno" | "folga"; shift_code: string | null; sector_id: string | null;
+  employee_id: string; day: string; kind: "turno" | "folga" | "compensa"; shift_code: string | null; sector_id: string | null;
   start_minute: number | null; end_minute: number | null; break_minutes: number | null; break_start_minute: number | null;
   locked?: boolean;
 }
@@ -118,7 +118,7 @@ export interface Lacuna {
 export interface Grade {
   schedule: Escala;
   days: { day: string; weekday: number; holiday: string | null; latest_end_minute: number | null }[];
-  people: { id: string; full_name: string; job_title: string; sector_id: string; skill_sector_ids: string[]; regime: string | null; weekly_minutes: number | null; leave?: Record<string, string> }[];
+  people: { id: string; full_name: string; job_title: string; sector_id: string; skill_sector_ids: string[]; regime: string | null; weekly_minutes: number | null; leave?: Record<string, string>; holiday_bank?: string[] }[];
   sectors: Setor[];
   shifts: Turno[];
   cells: Celula[];
@@ -131,11 +131,11 @@ export interface Grade {
   report: {
     issues: Conflito[]; gaps: Lacuna[];
     coverage: { sector_id: string; required_minutes: number; covered_minutes: number; percent: number | null }[];
-    summaries: { employee_id: string; worked_days: number; off_days: number; empty_days: number; worked_minutes: number; sundays_worked: number; sundays_off: number }[];
+    summaries: { employee_id: string; worked_days: number; off_days: number; empty_days: number; worked_minutes: number; sundays_worked: number; sundays_off: number; holiday_off_days?: number; bank_days?: number }[];
     notes: string[]; blocking: number;
   };
 }
-export interface MudancaCelula { employee_id: string; day: string; kind: "turno" | "folga" | "vazio"; shift_id?: string; sector_id?: string }
+export interface MudancaCelula { employee_id: string; day: string; kind: "turno" | "folga" | "compensa" | "vazio"; shift_id?: string; sector_id?: string }
 
 /** 0 = segunda ... 6 = domingo, como no servidor. */
 export const DIA_CURTO = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
@@ -176,7 +176,7 @@ export interface Mural {
 }
 export interface MinhaEscala {
   linked: boolean; full_name: string | null; store_name: string | null; today: string | null;
-  days: { day: string; weekday: number; kind: "turno" | "folga"; shift_code: string | null; start_minute: number | null;
+  days: { day: string; weekday: number; kind: "turno" | "folga" | "compensa"; shift_code: string | null; start_minute: number | null;
     end_minute: number | null; break_minutes: number | null; sector_name: string | null; revision: number }[];
 }
 

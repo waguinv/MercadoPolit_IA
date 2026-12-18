@@ -155,6 +155,17 @@ CATALOG: tuple[RuleDef, ...] = (
         OBRIGATORIA,
     ),
     RuleDef(
+        "folga_feriado_aviso_dias",
+        "Avisar quando a folga de feriado trabalhado passar de N dias sem ser tirada",
+        "count",
+        60,
+        "empresa",
+        "Combinado da loja (banco de folgas de feriado)",
+        ALERTA,
+        1,
+        365,
+    ),
+    RuleDef(
         "tolerancia_marcacao_min",
         "Tolerância por marcação",
         "minutes",
