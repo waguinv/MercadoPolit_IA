@@ -547,7 +547,6 @@ def _person(
     fim_de_semana: list[date] = []
     mesma_semana: list[date] = []
     cedo_demais: list[date] = []
-    sem_aprovacao: list[date] = []
     for d in days:
         cell = grid.get(d)
         if cell is None:
@@ -558,8 +557,6 @@ def _person(
             regras = rules_on(d)
             if regras["folga_feriado_dias_uteis"] and d.weekday() >= 5:
                 fim_de_semana.append(d)
-            if regras["folga_feriado_exige_aprovacao"] and not cell.approved:
-                sem_aprovacao.append(d)
             prontas = devidas
             if regras["folga_feriado_semana_seguinte"]:
                 prontas = [h for h in prontas if semana_n(h, week_start) < semana_n(d, week_start)]
@@ -600,14 +597,8 @@ def _person(
             + ", ".join(dm(d) for d in cedo_demais[:6]),
             cedo_demais[0],
         )
-    if sem_aprovacao:
-        add(
-            "folga_feriado_exige_aprovacao",
-            OBRIGATORIA,
-            "Folga do feriado aguardando aprovação do gerente: "
-            + ", ".join(dm(d) for d in sem_aprovacao[:6]),
-            sem_aprovacao[0],
-        )
+    # Aprovação do gerente (combinado da loja) não trava a publicação: a grade e o banco mostram o que
+    # ainda espera por ele.
     if sem_saldo:
         add(
             "folga_feriado_sem_saldo",

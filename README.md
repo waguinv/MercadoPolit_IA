@@ -124,7 +124,7 @@ conexões, defina `TEST_DATABASE_URL` com um banco que tenha `test` no nome (as 
 - Regras opcionais da loja para a folga do feriado: só de segunda a sexta e só a partir da semana seguinte à do feriado.
 - Regra opcional da loja "Nunca folgar dois domingos seguidos". Na grade, coluna de feriado em vermelho claro; FG cinza, FF azul, FER vermelho.
 - Até duas folgas fixas por pessoa (ex.: domingo e terça por acordo); quem folga fixo no domingo fica fora da regra dos domingos.
-- Folga de feriado (FF): regra opcional de N dias mínimos depois do feriado e de aprovação do gerente (uma a uma); tela Banco de feriados com o saldo em horas de cada pessoa.
+- Folga de feriado (FF): regra opcional de N dias mínimos depois do feriado e de aprovação do gerente (uma a uma, antes ou depois de publicar; o gerente pode trocar o dia); tela Banco de feriados com o saldo em horas de cada pessoa.
 - Escala em rascunho que nunca foi publicada pode ser excluída ("Excluir rascunho", com confirmação); publicada nunca é apagada.
 
 ## Férias e afastamentos

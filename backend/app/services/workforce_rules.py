@@ -194,12 +194,12 @@ CATALOG: tuple[RuleDef, ...] = (
     ),
     RuleDef(
         "folga_feriado_exige_aprovacao",
-        "Folga do feriado trabalhado só vale com aprovação do gerente",
+        "Folga do feriado trabalhado só vale com aprovação do gerente (não trava a publicação)",
         "bool",
         False,
         "empresa",
         "Combinado da loja (desligado até a loja escolher)",
-        OBRIGATORIA,
+        ALERTA,
     ),
     RuleDef(
         "folga_feriado_aviso_dias",

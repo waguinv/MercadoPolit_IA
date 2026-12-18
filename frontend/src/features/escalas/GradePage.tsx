@@ -151,8 +151,8 @@ export function GradePage() {
       {!grade ? (!erro && <Loading />) : (
         <>
           <Estado grade={grade} podeEditar={podeEditarEscalas(user)} ocupado={salvando} acao={acao} excluir={excluir} />
-          <AprovacaoFolgaFeriado grade={grade} podeAprovar={podeAprovarFolgaFeriado(user) && escalaEditavel(grade.schedule.status)}
-            ocupado={salvando} acao={acao} />
+          <AprovacaoFolgaFeriado grade={grade} podeAprovar={podeAprovarFolgaFeriado(user)} editar={editar}
+            ocupado={salvando} acao={acao} mudar={mudar} />
           <Resumo grade={grade} />
           {editar && <Gerador grade={grade} tentativa={tentativa} ocupado={salvando} acao={acao} />}
           {faltaHistorico && !historico && (
@@ -183,7 +183,7 @@ export function GradePage() {
           {aberta && (
             <Detalhe grade={grade} emp={aberta.emp} dia={aberta.dia} editar={editar} aoFechar={() => setAberta(null)}
               aoMudar={(m) => { mudar([m]); setAberta(null); }}
-              aoRevisar={podeAprovarFolgaFeriado(user) && escalaEditavel(grade.schedule.status) && !salvando ? (aprovar) => {
+              aoRevisar={podeAprovarFolgaFeriado(user) && !salvando ? (aprovar) => {
                 const item = [{ employee_id: aberta.emp, day: aberta.dia }];
                 void acao("holiday-offs/review", aprovar ? { approve: item } : { reject: item });
                 setAberta(null);
@@ -198,14 +198,30 @@ export function GradePage() {
 
 type Acao = (caminho: string, corpo?: Record<string, unknown>) => Promise<void>;
 
-/** A loja exige aprovação do gerente para folga de feriado: o validador aponta as que ainda esperam. */
-const exigeAprovacao = (g: Grade) => g.report.issues.some((i) => i.rule === "folga_feriado_exige_aprovacao");
+/** A loja exige aprovação do gerente para folga de feriado (não trava a publicação). */
+const exigeAprovacao = (g: Grade) => !!g.holiday_off_approval;
 const ffPendentes = (g: Grade) => (exigeAprovacao(g) ? g.cells.filter((c) => c.kind === "compensa" && !c.approved) : []);
 
-/** Folgas de feriado (FF) que o sistema ou o RH colocou e que esperam o gerente aprovar ou recusar. */
-function AprovacaoFolgaFeriado({ grade, podeAprovar, ocupado, acao }: {
-  grade: Grade; podeAprovar: boolean; ocupado: boolean; acao: Acao;
+/** Troca a folga de feriado de dia: a FF vai para o dia novo e o que estava nele vem para o dia antigo. */
+export function trocaDeDia(g: Grade, ff: Celula, novoDia: string): MudancaCelula[] {
+  const emp = ff.employee_id;
+  const outra = g.cells.find((c) => c.employee_id === emp && c.day === novoDia);
+  const turno = outra?.kind === "turno"
+    ? g.shifts.find((t) => t.code === outra.shift_code && t.start_minute === outra.start_minute && t.end_minute === outra.end_minute)
+    : undefined;
+  const volta: MudancaCelula = !outra ? { employee_id: emp, day: ff.day, kind: "vazio" }
+    : outra.kind === "turno"
+      ? (turno ? { employee_id: emp, day: ff.day, kind: "turno", shift_id: turno.id, sector_id: outra.sector_id ?? undefined }
+        : { employee_id: emp, day: ff.day, kind: "vazio" })
+      : { employee_id: emp, day: ff.day, kind: outra.kind === "compensa" ? "compensa" : "folga" };
+  return [{ employee_id: emp, day: novoDia, kind: "compensa" }, volta];
+}
+
+/** Folgas de feriado (FF) que esperam o gerente: aprovar (também na escala publicada), trocar o dia ou recusar. */
+function AprovacaoFolgaFeriado({ grade, podeAprovar, editar, ocupado, acao, mudar }: {
+  grade: Grade; podeAprovar: boolean; editar: boolean; ocupado: boolean; acao: Acao; mudar: (l: MudancaCelula[]) => void;
 }) {
+  const [trocando, setTrocando] = useState<string | null>(null);
   const pendentes = ffPendentes(grade);
   if (pendentes.length === 0) return null;
   const nome = (id: string) => grade.people.find((p) => p.id === id)?.full_name ?? "";
@@ -215,7 +231,10 @@ function AprovacaoFolgaFeriado({ grade, podeAprovar, ocupado, acao }: {
     <Secao marca="bandeira" titulo="Folgas de feriado aguardando o gerente"
       resumo={`${pendentes.length} folga(s) para aprovar`} aberta>
       <p className="muted small">
-        A folga do feriado trabalhado (FF) só vale com a aprovação do gerente. Recusar deixa o dia em branco para escolher outro.
+        A folga do feriado trabalhado (FF) precisa da aprovação do gerente, mas não impede publicar a escala: dá para aprovar
+        antes ou depois. {editar
+          ? "Trocar dia leva a folga para outro dia e traz o turno daquele dia para cá; Recusar deixa o dia em branco."
+          : "Para trocar o dia ou recusar numa escala publicada, use Corrigir (nova revisão)."}
         {!podeAprovar && " Só o gerente da loja ou o administrador aprova."}
       </p>
       {podeAprovar && (
@@ -225,19 +244,41 @@ function AprovacaoFolgaFeriado({ grade, podeAprovar, ocupado, acao }: {
         </button>
       )}
       <ul className="plain stack-tight">
-        {ordenadas.map((c) => (
-          <li key={chave(c.employee_id, c.day)} className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
-            <span className="break">{DIA_CURTO[(new Date(`${c.day}T12:00:00`).getDay() + 6) % 7]} {dataBR(c.day)} · {nome(c.employee_id)}</span>
-            {podeAprovar && (
-              <span className="acoes">
-                <button className="pequeno" disabled={ocupado}
-                  onClick={() => void acao("holiday-offs/review", { approve: [chaveDe(c)] })}>Aprovar</button>
-                <button className="pequeno danger-text" disabled={ocupado}
-                  onClick={() => void acao("holiday-offs/review", { reject: [chaveDe(c)] })}>Recusar</button>
-              </span>
-            )}
-          </li>
-        ))}
+        {ordenadas.map((c) => {
+          const k = chave(c.employee_id, c.day);
+          return (
+            <li key={k} className="stack-tight">
+              <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
+                <span className="break">{DIA_CURTO[(new Date(`${c.day}T12:00:00`).getDay() + 6) % 7]} {dataBR(c.day)} · {nome(c.employee_id)}</span>
+                <span className="acoes">
+                  {podeAprovar && (
+                    <button className="pequeno" disabled={ocupado}
+                      onClick={() => void acao("holiday-offs/review", { approve: [chaveDe(c)] })}>Aprovar</button>
+                  )}
+                  {editar && (
+                    <button className="pequeno" disabled={ocupado} onClick={() => setTrocando(trocando === k ? null : k)}>Trocar dia</button>
+                  )}
+                  {podeAprovar && editar && (
+                    <button className="pequeno danger-text" disabled={ocupado}
+                      onClick={() => void acao("holiday-offs/review", { reject: [chaveDe(c)] })}>Recusar</button>
+                  )}
+                </span>
+              </div>
+              {trocando === k && (
+                <label>
+                  Novo dia da folga
+                  <input type="date" min={grade.schedule.starts_on} max={grade.schedule.ends_on}
+                    onChange={(e) => {
+                      const novo = e.target.value;
+                      if (!novo || novo === c.day) return;
+                      mudar(trocaDeDia(grade, c, novo));
+                      setTrocando(null);
+                    }} />
+                </label>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </Secao>
   );
@@ -551,7 +592,7 @@ function Detalhe({ grade, emp, dia, editar, aoFechar, aoMudar, aoRevisar }: {
           {!c.approved && aoRevisar && (
             <div className="acoes">
               <button className="pequeno primary" onClick={() => aoRevisar(true)}>Aprovar</button>
-              <button className="pequeno danger-text" onClick={() => aoRevisar(false)}>Recusar</button>
+              {editar && <button className="pequeno danger-text" onClick={() => aoRevisar(false)}>Recusar</button>}
             </div>
           )}
         </div>

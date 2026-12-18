@@ -142,6 +142,7 @@ export interface Grade {
   revision: number | null;
   generation: Geracao | null;
   can_undo: boolean;
+  holiday_off_approval?: boolean; // a loja exige aprovação do gerente para a folga de feriado
   report: {
     issues: Conflito[]; gaps: Lacuna[];
     coverage: { sector_id: string; required_minutes: number; covered_minutes: number; percent: number | null }[];

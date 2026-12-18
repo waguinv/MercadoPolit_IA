@@ -436,6 +436,8 @@ class GridOut(BaseModel):
     revision: int | None = None  # última revisão publicada
     generation: dict[str, Any] | None = None  # resultado da última geração automática
     can_undo: bool = False
+    # A loja exige aprovação do gerente para a folga de feriado (a grade mostra as que esperam por ele).
+    holiday_off_approval: bool = False
 
 
 # ---------- etapa 6.3: geração, publicação, mural e minha escala ----------

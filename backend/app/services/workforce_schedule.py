@@ -620,6 +620,9 @@ def grid(db: Session, user: User, schedule_id: UUID) -> sc.GridOut:
         revision=rev.number if rev else None,
         generation=s.generation,
         can_undo=s.undo_cells is not None,
+        holiday_off_approval=any(
+            ctx.rules_on(d)["folga_feriado_exige_aprovacao"] for d in {s.starts_on, s.ends_on}
+        ),
     )
 
 
@@ -892,13 +895,20 @@ def undo_generation(db: Session, actor: User, schedule_id: UUID, data: sc.Versio
 
 
 def review_holiday_offs(db: Session, actor: User, schedule_id: UUID, data: sc.HolidayOffReview) -> WfSchedule:
-    """O gerente aprova ou recusa folgas de feriado trabalhado da grade. Recusar deixa o dia em branco."""
+    """O gerente aprova ou recusa folgas de feriado trabalhado da grade. Recusar deixa o dia em branco.
+
+    Aprovar não muda a escala: vale também na publicada, sem nova revisão. Recusar (ou trocar o dia) muda a
+    escala: na publicada, só por Corrigir.
+    """
     if actor.role not in APROVAM_FOLGA_FERIADO:
         raise ConflictError("Só o gerente da loja ou o administrador aprova folga de feriado.")
     s = _schedule(db, actor, schedule_id)
-    _editable(s)
     aprovar = {(x.employee_id, x.day) for x in data.approve}
     recusar = {(x.employee_id, x.day) for x in data.reject}
+    if recusar and s.status not in EDITAVEIS:
+        raise ConflictError(
+            "Esta escala está publicada. Para recusar ou trocar o dia da folga, use Corrigir (nova revisão)."
+        )
     if aprovar & recusar:
         raise _violation("A mesma folga não pode ser aprovada e recusada ao mesmo tempo.")
     if not aprovar and not recusar:

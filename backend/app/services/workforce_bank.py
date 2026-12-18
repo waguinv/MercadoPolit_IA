@@ -6,6 +6,7 @@ Débito: folga de feriado ("compensa"), com um dia de trabalho do vínculo
 Saldo positivo: a loja deve folga à pessoa. Saldo negativo: a pessoa tirou folga antes de ter o
 feriado (deve horas).
 Conta só as escalas publicadas; os rascunhos aparecem como previsão, à parte.
+A folga de feriado entra no saldo mesmo aguardando a aprovação do gerente (aparece marcada como pendente).
 """
 
 from dataclasses import dataclass
@@ -46,9 +47,20 @@ def holiday_bank_report(db: Session, user: User, store_id: UUID) -> sc.HolidayBa
     for e in escalas:
         if e.status in ws.PUBLICADAS:
             rev = ws.latest_revision(db, e.id)
+            # O gerente pode aprovar depois de publicar: a aprovação fica na célula da grade.
+            aprovadas = set(
+                db.execute(
+                    select(WfAssignment.employee_id, WfAssignment.day).where(
+                        WfAssignment.schedule_id == e.id,
+                        WfAssignment.kind == "compensa",
+                        WfAssignment.approved_at.is_not(None),
+                    )
+                ).tuples()
+            )
             for d in rev.cells if rev else []:
                 c = ws.cell_from_json(d)
                 if c.kind in ("turno", "compensa"):
+                    c.approved = c.approved or (c.employee_id, c.day) in aprovadas
                     lanc[(c.employee_id, c.day)] = _Lanc(c, True)
     for e in escalas:
         if e.status == "rascunho":
@@ -88,7 +100,7 @@ def holiday_bank_report(db: Session, user: User, store_id: UUID) -> sc.HolidayBa
             )
         else:
             minutos, dias_ = -minutos_do_dia(contrato_em(eid, d)), -1
-            aprovada = True if item.published else c.approved
+            aprovada = c.approved
             entrada = sc.HolidayBankEntry(
                 day=d, kind="folga", minutes=minutos, published=item.published, approved=aprovada
             )

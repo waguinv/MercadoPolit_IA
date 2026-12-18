@@ -56,13 +56,11 @@ def test_validador_bloqueia_folga_antes_de_15_dias_do_feriado():
     assert "folga_feriado_dias_minimos" not in _regras(p, _grade(p, cedo), LIBERA_FERIADO)
 
 
-def test_validador_bloqueia_folga_sem_aprovacao_so_com_a_regra_ligada():
+def test_folga_aguardando_aprovacao_nao_trava_a_escala():
+    # Pedido do dono: a aprovação não depende da publicação; o gerente aprova ou troca o dia depois.
     p = pessoa()
     regras = {**LIBERA_FERIADO, "folga_feriado_exige_aprovacao": True}
-    dia = date(2027, 1, 13)
-    assert "folga_feriado_exige_aprovacao" in _regras(p, _grade(p, dia), regras)
-    assert "folga_feriado_exige_aprovacao" not in _regras(p, _grade(p, dia, aprovada=True), regras)
-    assert "folga_feriado_exige_aprovacao" not in _regras(p, _grade(p, dia), LIBERA_FERIADO)
+    assert "folga_feriado_exige_aprovacao" not in _regras(p, _grade(p, date(2027, 1, 13)), regras)
 
 
 def _regra(client, esc, key, value):  # noqa: F811
@@ -90,7 +88,7 @@ def test_gerente_aprova_ou_recusa_a_folga_do_feriado(client, esc, world, db):  #
     assert r.status_code == 200, r.text
     g = r.json()
     assert _celula(g, p0, "2026-12-17")["approved"] is False
-    assert "folga_feriado_exige_aprovacao" in {i["rule"] for i in g["report"]["issues"]}
+    assert g["holiday_off_approval"] is True
     v = g["schedule"]["version"]
     corpo = {"version": v, "approve": [{"employee_id": p0, "day": "2026-12-17"}],
              "reject": [{"employee_id": p1, "day": "2026-12-17"}]}
@@ -103,7 +101,6 @@ def test_gerente_aprova_ou_recusa_a_folga_do_feriado(client, esc, world, db):  #
     g = r.json()
     assert _celula(g, p0, "2026-12-17")["approved"] is True
     assert _celula(g, p1, "2026-12-17") is None  # recusada: o dia volta a ficar em branco
-    assert "folga_feriado_exige_aprovacao" not in {i["rule"] for i in g["report"]["issues"]}
     # Marcar de novo a mesma folga mantém a aprovação; trocar e voltar perde.
     v = g["schedule"]["version"]
     g = _put(client, esc, ff[:1], version=v, headers=rh).json()
@@ -116,10 +113,11 @@ def test_gerente_aprova_ou_recusa_a_folga_do_feriado(client, esc, world, db):  #
     assert _celula(g, p1, "2026-12-17")["approved"] is True
 
 
-def test_banco_de_feriados_em_horas(client, esc):  # noqa: F811
-    h, url = esc["h"], esc["url"]
-    r = client.post(f"{url}/holidays", headers=h, json={"day": "2026-12-18", "name": "Feriado da cidade",
-                                                        "scope": "municipal"})
+def _publica_semana_do_feriado(client, esc, ff_p0=False, h=None):  # noqa: F811
+    """Feriado em 18/12, que p0 trabalha; escala publicada. Com ff_p0, a folga de p0 em 20/12 é a do feriado."""
+    h, url = h or esc["h"], esc["url"]
+    r = client.post(f"{url}/holidays", headers=esc["h"], json={"day": "2026-12-18", "name": "Feriado da cidade",
+                                                               "scope": "municipal"})
     assert r.status_code == 201, r.text
     _regra(client, esc, "feriado_exige_autorizacao", False)
     p0, p1, p2 = esc["p"]
@@ -130,13 +128,21 @@ def test_banco_de_feriados_em_horas(client, esc):  # noqa: F811
         d = (D0 + timedelta(days=k)).isoformat()
         for p in (p0, p1):
             folga = (p == p0 and k in (3, 4)) or (p == p1 and k in (2, 4))  # p0 trabalha no feriado (18/12)
-            mudancas.append({"employee_id": p, "day": d, "kind": "folga"} if folga
+            tipo = "compensa" if ff_p0 and p == p0 and k == 4 else "folga"
+            mudancas.append({"employee_id": p, "day": d, "kind": tipo} if folga
                             else {"employee_id": p, "day": d, "kind": "turno", "shift_id": esc["A"]})
-    r = _put(client, esc, mudancas)
-    r = _put(client, esc, _hist_changes(esc), version=r.json()["schedule"]["version"])
-    r = client.post(f"/api/v1/workforce/schedules/{esc['esc']['id']}/publish", headers=h,
+    r = _put(client, esc, mudancas, headers=h)
+    r = _put(client, esc, _hist_changes(esc), version=r.json()["schedule"]["version"], headers=h)
+    r = client.post(f"/api/v1/workforce/schedules/{esc['esc']['id']}/publish", headers=esc["h"],
                     json={"version": r.json()["schedule"]["version"], "alert_decision": "Teste do banco"})
     assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_banco_de_feriados_em_horas(client, esc):  # noqa: F811
+    h, url = esc["h"], esc["url"]
+    p0, p1, p2 = esc["p"]
+    _publica_semana_do_feriado(client, esc)
     seguinte = client.post(f"{url}/schedules", headers=h, json={
         "client_request_id": "req-escala-banco", "starts_on": "2026-12-23", "ends_on": "2026-12-29"}).json()
     # Rascunho: p0 tira a folga do feriado; p1 tira uma sem ter trabalhado feriado (fica devendo).
@@ -173,3 +179,29 @@ def test_gerar_de_novo_mantem_a_aprovacao(client, esc):  # noqa: F811
     assert r.status_code == 200, r.text
     g = client.get(f"/api/v1/workforce/schedules/{esc['esc']['id']}", headers=esc["h"]).json()
     assert _celula(g, p0, "2026-12-17") == {**_celula(g, p0, "2026-12-17"), "kind": "compensa", "approved": True}
+
+
+def test_publica_com_folga_pendente_e_o_gerente_aprova_depois(client, esc, world, db):  # noqa: F811
+    # Pedido do dono: a aprovação não depende da publicação.
+    make_user(db, world["org_a"], "rh@a.com", Role.HR)
+    rh, gerente = auth(client, "rh@a.com"), auth(client, "gerente.a1@a.com")
+    _regra(client, esc, "folga_feriado_exige_aprovacao", True)
+    rev = _publica_semana_do_feriado(client, esc, ff_p0=True, h=rh)  # o RH marca a FF: publica pendente
+    sid, p0 = esc["esc"]["id"], esc["p"][0]
+    g = client.get(f"/api/v1/workforce/schedules/{sid}", headers=esc["h"]).json()
+    assert g["schedule"]["status"] == "publicada"
+    assert _celula(g, p0, "2026-12-20") == {**_celula(g, p0, "2026-12-20"), "kind": "compensa", "approved": False}
+    banco = {p["employee_id"]: p for p in client.get(f"{esc['url']}/holiday-bank", headers=esc["h"]).json()["people"]}
+    assert banco[p0]["pending_approval"] == 1 and banco[p0]["balance_days"] == 0
+    item = [{"employee_id": p0, "day": "2026-12-20"}]
+    v = g["schedule"]["version"]
+    assert _review(client, esc, {"version": v, "reject": item}, gerente).status_code == 409  # recusar: só por Corrigir
+    assert _review(client, esc, {"version": v, "approve": item}, rh).status_code == 409
+    r = _review(client, esc, {"version": v, "approve": item}, gerente)
+    assert r.status_code == 200, r.text
+    g = r.json()
+    assert g["schedule"]["status"] == "publicada" and g["revision"] == rev["number"]  # sem nova revisão
+    assert _celula(g, p0, "2026-12-20")["approved"] is True
+    banco = {p["employee_id"]: p for p in client.get(f"{esc['url']}/holiday-bank", headers=esc["h"]).json()["people"]}
+    assert banco[p0]["pending_approval"] == 0
+    assert [e["approved"] for e in banco[p0]["entries"] if e["kind"] == "folga"] == [True]

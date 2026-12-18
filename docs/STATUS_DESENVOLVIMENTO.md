@@ -1474,3 +1474,20 @@ bloqueios); quadro de aprovação na grade; tela Banco de feriados com lançamen
 **NÃO verificado:** aprovar e recusar pelo gerente em produção (fica com a loja; coberto pelos testes) e o saldo publicado
 (nenhuma escala com feriado foi publicada ainda).
 
+## Folga de feriado: aprovação não trava a publicação; trocar o dia (2026-12-18)
+Pedido do dono: "as folgas com pendência de aprovação não depende de publicação, o gerente pode alterar o dia da folga".
+- A FF aguardando o gerente deixou de bloquear: o validador não aponta mais nada por isso (regra passa a "alerta" no catálogo,
+  só informativa); a grade recebe `holiday_off_approval` e mostra o quadro e a borda tracejada.
+- Aprovar vale também na escala **publicada**, sem nova revisão (aprovar não muda a escala). Recusar ou trocar o dia muda a
+  escala: na publicada, só por Corrigir (o servidor recusa com 409 e explica).
+- Quadro na grade: botão **Trocar dia** (escala editável) com data dentro do período: a FF vai para o dia novo e o que estava
+  nele (turno, folga ou nada) vem para o dia antigo. Feita pelo gerente, a FF já sai aprovada; pelo RH, espera.
+- Banco de feriados: a FF entra no saldo mesmo pendente, marcada; aprovação feita depois de publicar aparece no banco.
+
+**Verificado:** `tests/test_workforce_folga_feriado_aprovacao.py` (8 testes; novo: publica com FF pendente, RH não aprova,
+recusar na publicada dá 409, gerente aprova sem nova revisão e o banco mostra). Quebrado de propósito: permitir recusar na
+publicada e o banco ignorar a aprovação feita depois: um teste falha em cada; restaurado. `trocaDeDia.test.ts` (3 testes).
+`ruff` limpo, `pytest` 444 passaram / 16 ignorados, `npm run build`, `npm test` 102.
+
+**NÃO verificado:** o quadro com Trocar dia no navegador (conferido em produção depois da implantação).
+
