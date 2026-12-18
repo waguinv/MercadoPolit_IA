@@ -42,7 +42,7 @@ function Periodos({ lojaId }: { lojaId: string }) {
                       <strong>{dataBR(e.starts_on)} a {dataBR(e.ends_on)}</strong>
                       <span className="badge warn">{e.status === "rascunho" ? "Rascunho" : e.status}</span>
                     </div>
-                    <span className="muted small">Semana começa na {DIA_LONGO[e.week_start]}{e.note ? ` · ${e.note}` : ""}</span>
+                    <span className="muted small">Semana começa {e.week_start >= 5 ? "no" : "na"} {DIA_LONGO[e.week_start]}{e.note ? ` · ${e.note}` : ""}</span>
                   </Link>
                 </li>
               ))}

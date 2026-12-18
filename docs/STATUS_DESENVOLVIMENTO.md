@@ -1392,4 +1392,6 @@ Pedido do dono: apagar os rascunhos antigos depois de refazer a escala com a sem
 recusadas, auditor 403, outra empresa 404). Quebrado de propósito: sem a checagem de estado e sem a trava de versão, um teste falha
 em cada caso; código restaurado. `ruff` limpo, `pytest` 429 passaram / 16 ignorados, `npm run build` e `npm test` (99) OK.
 
-**NÃO verificado:** o botão no navegador local; a conferência é feita em produção ao excluir os dois rascunhos antigos do Cristal.
+**Verificado em produção (fe84dac):** o botão excluiu os dois rascunhos antigos do Cristal (18/12–31/12 e janeiro), com a
+mensagem de confirmação certa e volta à lista; ficou só a escala de 20/12/2026 a 06/02/2027.
+**NÃO verificado:** o botão no tamanho de celular.
