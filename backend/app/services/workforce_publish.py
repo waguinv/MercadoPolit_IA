@@ -402,8 +402,8 @@ def link_user(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeUser
 
 
 def create_access(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeAccessCreate) -> WfEmployee:
-    """Cria o login de funcionário pela ficha: entra com a matrícula e só vê a própria escala e o próprio ponto.
-    Sempre papel Funcionário, restrito à loja da pessoa; quem cria (gerente, DP ou admin) não escolhe o papel."""
+    """Cria o login de funcionário pela ficha: entra com a matrícula; vê só a própria escala e o ponto.
+    Sempre papel Funcionário, restrito à loja da pessoa: quem cria não escolhe o papel."""
     emp = ws._own(actor, db.get(WfEmployee, employee_id), "Pessoa")
     if not emp.is_active:
         raise ConflictError("Pessoa desligada não recebe acesso ao app.")

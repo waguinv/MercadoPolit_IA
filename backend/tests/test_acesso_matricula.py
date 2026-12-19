@@ -64,13 +64,18 @@ def test_nova_senha_e_bloquear_acesso(client, esc, db):  # noqa: F811
     p0 = esc["p"][0]
     assert _acesso(client, p0, hg, username="500", password=SENHA).status_code == 201
     nova = "outra-senha-do-func-2"
+    assert login(client, "500", SENHA).status_code == 200  # aparelho conectado com a senha antiga
     r = _muda(client, p0, hg, password=nova)
     assert r.status_code == 200, r.text
+    assert client.post("/api/v1/auth/refresh").status_code == 401  # senha nova derruba o aparelho antigo
     assert login(client, "500", SENHA).status_code == 401
     assert login(client, "500", nova).status_code == 200
 
+    # O aparelho que já estava conectado (cookie de renovação) sai quando o acesso é bloqueado.
+    assert client.post("/api/v1/auth/refresh").status_code == 200
     r = _muda(client, p0, hg, is_active=False)
     assert r.status_code == 200 and r.json()["access"]["is_active"] is False
+    assert client.post("/api/v1/auth/refresh").status_code == 401
     assert login(client, "500", nova).status_code == 401
     assert _muda(client, p0, hg, is_active=True).status_code == 200
     assert login(client, "500", nova).status_code == 200

@@ -1494,3 +1494,26 @@ publicada e o banco ignorar a aprovação feita depois: um teste falha em cada; 
 
 **NÃO verificado:** uma troca de dia e uma aprovação reais em produção (ficam com o gerente; cobertas pelos testes).
 
+
+## Login pela matrícula e acesso criado na ficha (2026-12-19)
+Pedido do dono: os funcionários do Cristal não têm e-mail. Agora o funcionário entra com a **matrícula** (código na folha) e a senha.
+- **Login:** o campo virou "E-mail ou matrícula". Com @ procura o e-mail; sem @, a matrícula (sem diferenciar maiúsculas).
+- **Ficha da pessoa, "Acesso ao app" (MPI-FUN-02):** admin, gerente ou DP da loja cria o acesso (matrícula + senha de 12 ou mais,
+  com botão "Gerar senha"), dá **Nova senha** e **Bloqueia/Libera**. O acesso é sempre do papel Funcionário e só da loja da pessoa.
+  Se a ficha não tiver código na folha, a matrícula digitada fica gravada nela; se tiver, precisa ser a mesma.
+  Nova senha ou bloqueio derrubam os aparelhos conectados. Login de outro papel ligado à pessoa só muda em Configuração.
+  Admin e DP continuam podendo ligar um login que já existe.
+- Migração `0027`: `users.username` (único, opcional) e `users.email` opcional. Nada apagado nem transformado.
+
+### Verificado
+- `ruff` limpo; `pytest` 448 aprovados e 16 ignorados (4 testes novos em `tests/test_acesso_matricula.py`); frontend: testes e build.
+- Migração 0027: upgrade, check, downgrade e upgrade em SQLite.
+- Quebradas de propósito, com testes falhando: mexer em acesso que não é de funcionário; criar sem checar loja/organização;
+  aceitar matrícula diferente da ficha; nova senha sem derrubar os aparelhos (este exigiu um teste a mais).
+- No navegador local, tamanho de celular, dados fictícios: gerente criou o acesso de uma pessoa sem código na folha, e a pessoa entrou
+  pela matrícula e caiu no perfil Funcionário. Sem erros no console.
+
+### NÃO verificado
+- Em produção e em celular real; o ponto marcado por um funcionário de verdade.
+- Matrícula é única no sistema todo (não por empresa): duas empresas com a mesma matrícula precisariam de códigos diferentes.
+- Desligar a pessoa não bloqueia o acesso sozinho: é preciso clicar em "Bloquear acesso".
