@@ -4,7 +4,9 @@ export interface User {
   id: string;
   organization_id?: string;
   store_id: string | null;
-  email: string;
+  /** Funcionário criado pela ficha não tem e-mail: entra com a matrícula (username). */
+  email: string | null;
+  username?: string | null;
   full_name: string;
   role: Role;
   is_active: boolean;

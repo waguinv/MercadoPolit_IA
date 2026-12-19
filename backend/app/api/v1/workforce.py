@@ -397,6 +397,20 @@ def link_user(employee_id: UUID, body: sc.EmployeeUserLink, db: DbSession, actor
     return svc.employee_view(db, emp, with_history=True)
 
 
+@router.post("/workforce/employees/{employee_id}/access", response_model=sc.EmployeeOut,
+             status_code=status.HTTP_201_CREATED)
+def create_access(employee_id: UUID, body: sc.EmployeeAccessCreate, db: DbSession, actor: Writer):
+    """Cria o acesso de funcionário (matrícula e senha) pela ficha da pessoa."""
+    emp = _run(pub.create_access, db, actor, employee_id, body)
+    return svc.employee_view(db, emp, with_history=True)
+
+
+@router.patch("/workforce/employees/{employee_id}/access", response_model=sc.EmployeeOut)
+def update_access(employee_id: UUID, body: sc.EmployeeAccessUpdate, db: DbSession, actor: Writer):
+    emp = _run(pub.update_access, db, actor, employee_id, body)
+    return svc.employee_view(db, emp, with_history=True)
+
+
 # ---------- etapa 6.4: assiduidade ----------
 
 

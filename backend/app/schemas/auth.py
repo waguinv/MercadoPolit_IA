@@ -8,7 +8,8 @@ from app.models.user import Role
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # E-mail ou matrícula (funcionário sem e-mail). O nome do campo continua "email" para não quebrar o app.
+    email: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=256)
 
 
@@ -23,7 +24,8 @@ class UserOut(BaseModel):
     id: UUID
     organization_id: UUID
     store_id: UUID | None
-    email: EmailStr
+    email: EmailStr | None
+    username: str | None = None
     full_name: str
     role: Role
     is_active: bool

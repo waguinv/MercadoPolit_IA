@@ -9,6 +9,7 @@ import type { ErpCheck, ErpConnection, ErpConnector, ErpLocation, Location, Prod
 
 import { ConsumptionSection } from "./ConsumptionSection";
 import { EnderecoLoja } from "./EnderecoLoja";
+import { comoEntra } from "../../lib/senha";
 
 /** Executa uma ação e guarda o erro para mostrar na tela. */
 function useAction() {
@@ -477,7 +478,7 @@ function UserRow({ target, stores, onChanged }: { target: User; stores: Store[];
     <li className="item">
       <div className="item__topo">
         <Avatar nome={target.full_name} />
-        <span className="item__nome">{target.full_name}<small>{target.email}</small><small>{ROLE[target.role]} · {store}</small></span>
+        <span className="item__nome">{target.full_name}<small>{comoEntra(target)}</small><small>{ROLE[target.role]} · {store}</small></span>
         <Badge status={target.is_active ? "open" : "cancelled"} label={target.is_active ? "Ativo" : "Inativo"} />
       </div>
       {action.error && <ErrorBox message={action.error} />}

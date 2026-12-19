@@ -35,5 +35,5 @@ def update_user(user_id: UUID, body: UserUpdate, db: DbSession, actor: AdminUser
 
 @router.get("", response_model=list[UserOut])
 def list_users(db: DbSession, actor: AdminUser) -> list[User]:
-    q = select(User).where(User.organization_id == actor.organization_id).order_by(User.email)
+    q = select(User).where(User.organization_id == actor.organization_id).order_by(User.full_name)
     return list(db.scalars(q))

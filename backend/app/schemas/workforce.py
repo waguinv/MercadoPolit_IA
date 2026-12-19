@@ -105,6 +105,16 @@ class SkillOut(BaseModel):
     name: str
 
 
+class EmployeeAccess(BaseModel):
+    """Acesso ao app ligado à pessoa. Funcionário sem e-mail entra com a matrícula (username)."""
+
+    user_id: UUID
+    username: str | None
+    email: str | None
+    role: str
+    is_active: bool
+
+
 class EmployeeOut(BaseModel):
     id: UUID
     store_id: UUID
@@ -121,6 +131,7 @@ class EmployeeOut(BaseModel):
     fixed_shift_code: str | None = None
     fixed_day_off: int | None = None
     fixed_day_off_2: int | None = None
+    access: EmployeeAccess | None = None
     contracts: list[ContractOut] = []
     warnings: list[Problem] = []
 
@@ -583,13 +594,28 @@ class LinkableUser(BaseModel):
 
     id: UUID
     full_name: str
-    email: str
+    email: str | None
+    username: str | None = None
     role: str
     linked_employee: str | None
 
 
 class EmployeeUserLink(BaseModel):
     user_id: UUID | None
+
+
+class EmployeeAccessCreate(BaseModel):
+    """Cria o acesso de funcionário pela ficha: entra com a matrícula (código na folha) e a senha."""
+
+    username: Annotated[str, Field(min_length=1, max_length=10, pattern=r"^[0-9A-Za-z]+$")]
+    password: Annotated[str, Field(min_length=12, max_length=256)]
+
+
+class EmployeeAccessUpdate(BaseModel):
+    """Nova senha (quando a pessoa esquece) ou bloquear/liberar o acesso."""
+
+    password: Annotated[str, Field(min_length=12, max_length=256)] | None = None
+    is_active: bool | None = None
 
 
 # ---------- etapa 6.4: assiduidade ----------

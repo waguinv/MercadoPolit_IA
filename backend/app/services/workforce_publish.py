@@ -17,11 +17,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
 from app.models.organization import Store
 from app.models.user import Role, User
 from app.models.workforce import WfAssignment, WfEmployee, WfSchedule, WfScheduleRevision, WfSector
 from app.schemas import workforce as sc
-from app.services import automation
+from app.services import audit, automation, refresh_tokens
 from app.services import workforce as base
 from app.services import workforce_attendance as att
 from app.services import workforce_check as wc
@@ -378,7 +379,7 @@ def linkable_users(db: Session, actor: User) -> list[sc.LinkableUser]:
             WfEmployee.organization_id == actor.organization_id, WfEmployee.user_id.is_not(None)))
     }
     return [
-        sc.LinkableUser(id=u.id, full_name=u.full_name, email=u.email, role=u.role.value,
+        sc.LinkableUser(id=u.id, full_name=u.full_name, email=u.email, username=u.username, role=u.role.value,
                         linked_employee=ligados.get(u.id))
         for u in users if _ligavel(actor, u)
     ]
@@ -396,5 +397,63 @@ def link_user(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeUser
             raise ConflictError("Este usuário já está ligado a outra pessoa da equipe.")
     emp.user_id = data.user_id
     base._audit(db, actor, "wf.employee.user_linked", "wf_employee", emp.id, linked=data.user_id is not None)
+    db.commit()
+    return emp
+
+
+def create_access(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeAccessCreate) -> WfEmployee:
+    """Cria o login de funcionário pela ficha: entra com a matrícula e só vê a própria escala e o próprio ponto.
+    Sempre papel Funcionário, restrito à loja da pessoa; quem cria (gerente, DP ou admin) não escolhe o papel."""
+    emp = ws._own(actor, db.get(WfEmployee, employee_id), "Pessoa")
+    if not emp.is_active:
+        raise ConflictError("Pessoa desligada não recebe acesso ao app.")
+    if emp.user_id is not None:
+        raise ConflictError("Esta pessoa já tem acesso ao app.")
+    matricula = data.username.strip()
+    if emp.payroll_code and emp.payroll_code.lower() != matricula.lower():
+        raise ConflictError(f"A matrícula desta pessoa é {emp.payroll_code}. Use a mesma no acesso.")
+    login = matricula.lower()
+    if db.scalar(select(User.id).where(User.username == login)) is not None:
+        raise ConflictError("Já existe um acesso com essa matrícula. Confira o código na folha.")
+    user = User(organization_id=emp.organization_id, store_id=emp.store_id, email=None, username=login,
+                full_name=emp.full_name, password_hash=hash_password(data.password), role=Role.EMPLOYEE)
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("Já existe um acesso com essa matrícula. Confira o código na folha.") from exc
+    if not emp.payroll_code:
+        emp.payroll_code = matricula
+    emp.user_id = user.id
+    audit.record(db, action="user.created", organization_id=actor.organization_id, actor_user_id=actor.id,
+                 entity_type="user", entity_id=user.id,
+                 details={"role": Role.EMPLOYEE.value, "store_id": str(emp.store_id), "origem": "ficha"})
+    base._audit(db, actor, "wf.employee.access_created", "wf_employee", emp.id)
+    db.commit()
+    return emp
+
+
+def update_access(db: Session, actor: User, employee_id: UUID, data: sc.EmployeeAccessUpdate) -> WfEmployee:
+    """Nova senha ou bloquear/liberar. Só para acesso de Funcionário: os demais mudam em Configuração."""
+    emp = ws._own(actor, db.get(WfEmployee, employee_id), "Pessoa")
+    user = db.get(User, emp.user_id) if emp.user_id else None
+    if user is None or user.organization_id != actor.organization_id:
+        raise NotFoundError("Esta pessoa não tem acesso ao app.")
+    if user.role != Role.EMPLOYEE:
+        raise ConflictError("Este acesso não é de funcionário. Altere em Configuração, Usuários.")
+    fields = []
+    if data.password is not None:
+        user.password_hash = hash_password(data.password)
+        fields.append("password_reset")
+    if data.is_active is not None and data.is_active != user.is_active:
+        user.is_active = data.is_active
+        fields.append("is_active")
+    # Senha nova ou acesso bloqueado: nenhum aparelho continua conectado.
+    if "password_reset" in fields or not user.is_active:
+        refresh_tokens.revoke_user(db, user.id)
+    audit.record(db, action="user.updated", organization_id=actor.organization_id, actor_user_id=actor.id,
+                 entity_type="user", entity_id=user.id,
+                 details={"fields": fields, "is_active": user.is_active, "origem": "ficha"})
     db.commit()
     return emp

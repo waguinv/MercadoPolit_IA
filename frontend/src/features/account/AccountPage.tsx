@@ -4,6 +4,7 @@ import { Avatar, ErrorBox, Icon, Secao, Shell } from "../../components/ui";
 import { api, errorMessage, setAccessToken } from "../../lib/api";
 import { useAuth, useUser } from "../../lib/auth";
 import { ROLE } from "../../lib/format";
+import { comoEntra } from "../../lib/senha";
 
 export function AccountPage() {
   const user = useUser();
@@ -46,7 +47,7 @@ export function AccountPage() {
         <Avatar nome={user.full_name} grande />
         <div className="grow">
           <strong>{user.full_name}</strong>
-          <span className="muted break">{user.email}</span>
+          <span className="muted break">{comoEntra(user)}</span>
         </div>
       </section>
       <Secao marca="cadeado" titulo="Trocar senha" resumo="Use pelo menos 12 caracteres" aberta={error !== null || done}>

@@ -38,8 +38,8 @@ export function LoginPage() {
       )}
       <form onSubmit={submit} className="login__card">
         <label>
-          E-mail
-          <input type="email" inputMode="email" autoComplete="username" required value={email}
+          E-mail ou matrícula
+          <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required value={email}
             onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label>

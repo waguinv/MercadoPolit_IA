@@ -13,7 +13,10 @@ export interface Pessoa {
   current_contract: Vinculo | null; contracts: Vinculo[]; warnings: Problema[]; user_id?: string | null;
   /** Combinado fixo: turno e dia da semana de folga (0 = segunda ... 6 = domingo). */
   fixed_shift_id?: string | null; fixed_shift_code?: string | null; fixed_day_off?: number | null; fixed_day_off_2?: number | null;
+  /** Acesso ao app ligado à pessoa (funcionário sem e-mail entra com a matrícula). */
+  access?: AcessoPessoa | null;
 }
+export interface AcessoPessoa { user_id: string; username: string | null; email: string | null; role: string; is_active: boolean }
 export interface Turno {
   id: string; store_id: string; code: string; name: string; start_minute: number; end_minute: number;
   break_minutes: number; break_start_minute: number | null; is_active: boolean;

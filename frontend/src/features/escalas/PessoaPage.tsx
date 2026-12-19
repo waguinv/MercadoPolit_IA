@@ -5,9 +5,10 @@ import { Avatar, ErrorBox, Loaded, Secao, Shell, useLoad } from "../../component
 import { api } from "../../lib/api";
 import { gerePessoal, isAdmin, useUser } from "../../lib/auth";
 import { newClientKey } from "../../lib/countQueue";
+import { comoEntra, gerarSenha } from "../../lib/senha";
 import {
   AFASTAMENTO, afastamento, dataBR, DIA_LONGO, duracao, hhmm, podeEditarEscalas, resumoVinculo,
-  type Afastamentos, type Pessoa, type Problema, type Setor, type TipoAfastamento, type Turno,
+  type AcessoPessoa, type Afastamentos, type Pessoa, type Problema, type Setor, type TipoAfastamento, type Turno,
 } from "../../lib/escalas";
 
 import { Problemas, useAcao } from "./comum";
@@ -405,33 +406,144 @@ function FeriasAfastamentos({ pessoa }: { pessoa: Pessoa }) {
   );
 }
 
-interface LoginLigavel { id: string; full_name: string; email: string; role: string; linked_employee: string | null }
+interface LoginLigavel {
+  id: string; full_name: string; email: string | null; username?: string | null; role: string; linked_employee: string | null;
+}
 
-/** Liga o usuário do app à pessoa: ela passa a ver a própria escala e a marcar o ponto. Administrador e DP. */
+/** Acesso ao app pela ficha: o gerente, o DP ou o admin cria o login de Funcionário (matrícula e senha), troca a senha
+ * e bloqueia. Administrador e DP também podem ligar um login que já existe (ex.: gerente que também está na escala). */
 function AcessoApp({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promise<void> }) {
   const user = useUser();
-  const admin = gerePessoal(user);
-  const usuarios = useLoad(
-    () => (admin ? api<LoginLigavel[]>("/workforce/linkable-users") : Promise.resolve([])),
-    [admin],
+  const acesso = pessoa.access ?? null;
+  if (!podeEditarEscalas(user)) return null;
+  const resumo = acesso
+    ? `Entra com ${comoEntra(acesso)}${acesso.is_active ? "" : " · bloqueado"}`
+    : "Sem acesso ao app";
+  return (
+    <Secao marca="usuarios" titulo="Acesso ao app" resumo={resumo}>
+      <p className="muted small">
+        Com acesso, a pessoa vê a própria escala, marca o ponto e vê o próprio espelho no celular. Não vê dados de outras pessoas.
+      </p>
+      {acesso ? (
+        <AcessoExistente pessoa={pessoa} acesso={acesso} aoSalvar={aoSalvar} />
+      ) : pessoa.is_active ? (
+        <CriarAcesso pessoa={pessoa} aoSalvar={aoSalvar} />
+      ) : (
+        <p className="muted">Pessoa desligada: não recebe acesso.</p>
+      )}
+      {gerePessoal(user) && <LigarLogin pessoa={pessoa} aoSalvar={aoSalvar} />}
+    </Secao>
   );
+}
+
+function CampoSenha({ valor, mudar }: { valor: string; mudar: (v: string) => void }) {
+  return (
+    <>
+      <label>
+        Senha (12 caracteres ou mais)
+        <input type="text" autoComplete="new-password" autoCapitalize="none" spellCheck={false} minLength={12} maxLength={256}
+          required value={valor} onChange={(e) => mudar(e.target.value)} />
+      </label>
+      <button type="button" className="botao pequeno" onClick={() => mudar(gerarSenha())}>Gerar senha</button>
+      <p className="muted small">Anote a senha e entregue só para a pessoa. Ela não aparece de novo depois de salvar.</p>
+    </>
+  );
+}
+
+function CriarAcesso({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promise<void> }) {
+  const acao = useAcao();
+  const [matricula, setMatricula] = useState(pessoa.payroll_code ?? "");
+  const [senha, setSenha] = useState("");
+  const fixa = !!pessoa.payroll_code;
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    void acao.rodar(async () => {
+      await api(`/workforce/employees/${pessoa.id}/access`, { method: "POST", body: { username: matricula.trim(), password: senha } });
+      setSenha("");
+      await aoSalvar();
+    });
+  }
+  return (
+    <form onSubmit={enviar}>
+      <label>
+        Matrícula (código na folha)
+        <input inputMode="text" autoCapitalize="characters" maxLength={10} pattern="[0-9A-Za-z]+" required readOnly={fixa}
+          value={matricula} onChange={(e) => setMatricula(e.target.value)} />
+      </label>
+      <p className="muted small">
+        {fixa ? "É a matrícula da ficha. A pessoa digita ela no lugar do e-mail." : "Sem código na folha: o que for digitado aqui fica gravado na ficha."}
+      </p>
+      <CampoSenha valor={senha} mudar={setSenha} />
+      {acao.erro && <ErrorBox message={acao.erro} />}
+      <button className="primary" disabled={acao.ocupado || senha.length < 12 || !matricula.trim()}>Criar acesso</button>
+    </form>
+  );
+}
+
+function AcessoExistente({ pessoa, acesso, aoSalvar }: { pessoa: Pessoa; acesso: AcessoPessoa; aoSalvar: () => Promise<void> }) {
+  const acao = useAcao();
+  const [trocando, setTrocando] = useState(false);
+  const [senha, setSenha] = useState("");
+  const funcionario = acesso.role === "employee";
+  const muda = (body: { password?: string; is_active?: boolean }) =>
+    acao.rodar(async () => {
+      await api(`/workforce/employees/${pessoa.id}/access`, { method: "PATCH", body });
+      setTrocando(false);
+      setSenha("");
+      await aoSalvar();
+    });
+  return (
+    <>
+      <p>
+        Entra com <strong>{comoEntra(acesso)}</strong>{acesso.is_active ? "." : ". O acesso está bloqueado."}
+      </p>
+      {!funcionario && <p className="muted small">Este login não é de funcionário: senha e bloqueio mudam em Configuração, Usuários.</p>}
+      {acao.erro && <ErrorBox message={acao.erro} />}
+      {funcionario && !trocando && (
+        <div className="row">
+          <button className="botao pequeno" onClick={() => setTrocando(true)}>Nova senha</button>
+          <button className="botao pequeno" disabled={acao.ocupado} onClick={() => void muda({ is_active: !acesso.is_active })}>
+            {acesso.is_active ? "Bloquear acesso" : "Liberar acesso"}
+          </button>
+        </div>
+      )}
+      {funcionario && trocando && (
+        <form onSubmit={(e) => { e.preventDefault(); void muda({ password: senha }); }}>
+          <CampoSenha valor={senha} mudar={setSenha} />
+          <p className="muted small">Ao salvar, a pessoa sai do app nos aparelhos em que estava e entra com a senha nova.</p>
+          <div className="row">
+            <button className="voltar" type="button" onClick={() => setTrocando(false)}><span aria-hidden>←</span> Voltar</button>
+            <button className="primary grow" disabled={acao.ocupado || senha.length < 12}>Salvar nova senha</button>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}
+
+/** Ligar um login que já existe em Configuração (administrador e DP). */
+function LigarLogin({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promise<void> }) {
+  const user = useUser();
+  const [aberto, setAberto] = useState(false);
+  const usuarios = useLoad(() => (aberto ? api<LoginLigavel[]>("/workforce/linkable-users") : Promise.resolve([])), [aberto]);
   const acao = useAcao();
   const [escolhido, setEscolhido] = useState(pessoa.user_id ?? "");
-  if (!admin) return null;
-  const ligado = usuarios.data?.find((u) => u.id === pessoa.user_id);
+  if (!aberto) {
+    return (
+      <button type="button" className="link" onClick={() => setAberto(true)}>
+        {pessoa.user_id ? "Trocar o login ligado" : "Ligar um login que já existe"}
+      </button>
+    );
+  }
   return (
-    <Secao marca="usuarios" titulo="Acesso ao app" resumo={ligado ? `Ligada a ${ligado.email}` : "Sem usuário ligado"}>
-      <p className="muted small">
-        Com um usuário ligado, a pessoa vê a própria escala, marca o ponto e vê o próprio espelho. Para quem só usa isso, crie o
-        login com o papel "Funcionário"{isAdmin(user) ? " em Configuração" : " (o administrador cria em Configuração › Usuários)"}.
-      </p>
+    <>
       <label>
-        Usuário do app
+        Login do app
         <select value={escolhido} onChange={(e) => setEscolhido(e.target.value)}>
           <option value="">Nenhum</option>
           {usuarios.data?.map((u) => (
             <option key={u.id} value={u.id} disabled={!!u.linked_employee && u.id !== pessoa.user_id}>
-              {u.full_name} ({u.email}){u.linked_employee && u.id !== pessoa.user_id ? ` · já ligado a ${u.linked_employee}` : ""}
+              {u.full_name} ({comoEntra(u)}){u.linked_employee && u.id !== pessoa.user_id ? ` · já ligado a ${u.linked_employee}` : ""}
             </option>
           ))}
         </select>
@@ -441,9 +553,10 @@ function AcessoApp({ pessoa, aoSalvar }: { pessoa: Pessoa; aoSalvar: () => Promi
         {isAdmin(user) && <Link className="botao pequeno" to="/configuracao">Ir para Configuração</Link>}
         <button className="primary grow" disabled={acao.ocupado || escolhido === (pessoa.user_id ?? "")} onClick={() => void acao.rodar(async () => {
           await api(`/workforce/employees/${pessoa.id}/user`, { method: "PUT", body: { user_id: escolhido || null } });
+          setAberto(false);
           await aoSalvar();
-        })}>Salvar acesso</button>
+        })}>Salvar</button>
       </div>
-    </Secao>
+    </>
   );
 }

@@ -16,13 +16,22 @@ def login(db: Session, email: str, password: str, ip: str | None) -> User | None
     return user
 
 
+def find_login(db: Session, login: str) -> User | None:
+    """Com @ procura pelo e-mail; sem @, pela matrícula (username) criada na ficha do funcionário."""
+    login = login.strip().lower()
+    if not login:
+        return None
+    campo = User.email if "@" in login else User.username
+    return db.scalar(select(User).where(campo == login))
+
+
 def authenticate(db: Session, email: str, password: str) -> User | None:
     """Devolve a pessoa em caso de sucesso. Falhas são auditadas sem expor o motivo."""
-    user = db.scalar(select(User).where(User.email == email.lower()))
+    user = find_login(db, email)
     ok = verify_password(password, user.password_hash if user else None)
     if not (user and ok and user.is_active):
         audit.record(db, action="auth.login_failed", organization_id=None,
-                     details={"email": email.lower()})
+                     details={"email": email.strip().lower()[:320]})
         db.commit()
         return None
     audit.record(db, action="auth.login", organization_id=user.organization_id,

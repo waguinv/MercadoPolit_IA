@@ -457,6 +457,7 @@ def employee_view(
     contracts = contracts_of(db, emp.id)
     cur = current_contract(contracts, store_today(store))
     fixo = db.get(WfShiftTemplate, emp.fixed_shift_id) if emp.fixed_shift_id else None
+    login = db.get(User, emp.user_id) if emp.user_id else None
     return sc.EmployeeOut(
         id=emp.id,
         store_id=emp.store_id,
@@ -473,6 +474,8 @@ def employee_view(
         fixed_shift_code=fixo.code if fixo else None,
         fixed_day_off=emp.fixed_day_off,
         fixed_day_off_2=emp.fixed_day_off_2,
+        access=sc.EmployeeAccess(user_id=login.id, username=login.username, email=login.email,
+                                 role=login.role.value, is_active=login.is_active) if login else None,
         contracts=[sc.ContractOut.model_validate(c) for c in contracts] if with_history else [],
         warnings=[sc.Problem(rule=p.rule, severity=p.severity, message=p.message) for p in (warnings or [])],
     )
